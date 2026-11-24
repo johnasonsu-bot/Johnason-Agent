@@ -1,7 +1,7 @@
 {
   "schema": "johnason.dsh.platform.v1",
-  "revision": "2e39e70496aa02986ca6a820c5d497e816b69d7e",
-  "version": "0.2.2-rc.5",
+  "revision": "4b399c39a6d1479cd84ca591b4d7c88e24d38a96",
+  "version": "0.2.3-alpha.2",
   "packageManager": "pnpm@11.28.5",
   "adapterContract": 1
 }

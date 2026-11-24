@@ -32,7 +32,7 @@ export function ecosystemOverlay(modelIds = ['gemma4:e4b']) {
     throw new Error('At least one valid Ollama model ID is required');
   }
   return [
-    ...['web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-market',
+    ...['remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-market',
       // Community Agents 0.4.15 imports a removed dsh-subagent/internal entry.
       'web-ui-agents',
       // This profile uses Codex/Ollama. Native DeepSeek account startup reads

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { registerHooks, stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import {
-  AgentLoop, SessionProjections, contexts, configureDriver, completeTurn, emitChunks,
+  AgentLoop, SessionProjections, SystemPrompt, contexts, configureDriver, completeTurn, emitChunks,
   createAssistantMessage,
 } from "./fixtures/source-runtime.mjs";
 
@@ -61,7 +61,7 @@ const sourceHook = registerHooks({
         `export * from ${JSON.stringify(new URL(`packages/session/session-format-v1-to-v2/src/${name}.ts`, upstream).href)};`,
       ).join("\n");
     } else if (specifier === "@deepseek-ai/dsh-llm") {
-      source = `export { createSystemMessage, createUserMessage } from ${JSON.stringify(fixtureUrl)};`;
+      source = `export { createMessage, createSystemMessage, createUserMessage } from ${JSON.stringify(fixtureUrl)};`;
     } else if (specifier === "@deepseek-ai/dsh-session") {
       source = `export { isReplacementSurfaceEvent } from ${JSON.stringify(fixtureUrl)};`;
     }
@@ -77,14 +77,17 @@ const sourceHook = registerHooks({
     return nextLoad(url, context);
   },
 });
-let restoreReleasedV4Artifact, SystemPromptProjection, KNOWN_SESSION_EVENT_TYPES;
+let restoreReleasedV4Artifact, sectionAdmissionsDefinition, assembleSystemAdmission, KNOWN_SESSION_EVENT_TYPES;
 try {
   ({ KNOWN_SESSION_EVENT_TYPES } = await import(new URL("packages/core/session/src/known-event-types.ts", upstream)));
   ({ restoreReleasedV4Artifact } = await import(new URL(
     "packages/session/session-format-v3-to-v4/src/validation.ts", upstream,
   )));
-  ({ SystemPromptProjection } = await import(new URL(
-    "packages/core/agent-loop/src/runtime-context.ts", upstream,
+  ({ sectionAdmissionsDefinition } = await import(new URL(
+    "packages/core/system-prompt/src/projection.ts", upstream,
+  )));
+  ({ assembleSystemAdmission } = await import(new URL(
+    "packages/core/system-prompt/src/admission.ts", upstream,
   )));
 } finally {
   sourceHook.deregister();
@@ -110,14 +113,20 @@ test("historical turns restore as V4 and keep the current system prompt ahead of
     const turn = ctx.agent.session.snapshotEvents().findLast(event => event.type === "turn/end").data.turn + 1;
     ctx.persist("turn/start", { turn });
     ctx.persist("step/start", { turn, step: 1 });
-    const rendered = ctx.sections.map(section => section.text).filter(Boolean).join("\n\n");
-    const projection = new SystemPromptProjection(ctx.agent.session);
-    const model = ctx.adapter.connection.options().models.find(entry => entry.id === input.provider.model);
-    const inHistory = model?.systemPromptUpdate === "in-history";
-    assert.equal(inHistory, false, "the host route must normalize the system head for its first request");
-    for (const { message, intent } of projection.project(rendered, { inHistory, startsSeries: false })) {
-      ctx.persist("system/message", { turn, step: 1, message }, intent);
-    }
+    // Alpha2 moved prompt recovery from AgentLoop's whole-text projection to
+    // SystemPrompt's section admission. Exercise its real pure fold and builder.
+    const state = ctx.agent.session.snapshotEvents().reduce(
+      sectionAdmissionsDefinition.apply, sectionAdmissionsDefinition.init(),
+    );
+    assert.equal(state.needsRebuild, true, "the imported empty head must require prompt recovery");
+    const admission = assembleSystemAdmission(state, ctx.sections.map(section => ({
+      ...section, kind: "active", replacement: undefined, complete: false,
+    })));
+    assert.equal(admission.kind, "rebuild", "the host route must normalize the system head for its first request");
+    const headSeq = ctx.agent.session.surface.nodes[0];
+    ctx.persist("system/message", { turn, step: 1, message: admission.message }, {
+      surfaceOp: { op: "replace", startSeq: headSeq, endSeq: headSeq }, sourceEventSeqs: [headSeq],
+    });
     ctx.persist("user/message", ctx.currentMessage, { surfaceOp: "append" });
     request = ctx.agent.session.surface.nodes.map(seq => {
       const event = ctx.agent.session.eventAt(seq);
@@ -135,9 +144,14 @@ test("historical turns restore as V4 and keep the current system prompt ahead of
   const result = await runDeepSeekHarnessSession(input);
   assert.doesNotThrow(() => restoreV4(result.nativeEvents));
   assert.deepEqual(request.map(message => message.role), ["system", "user", "assistant", "user", "assistant", "user"]);
-  assert.deepEqual(request.map(message => message.content[0].text), [
+  assert.deepEqual(request.map(message => message.content.map(block => block.text).join("\n\n")), [
     "Platform instruction\n\nHost policy", ...history.map(message => message.content), "Current question",
   ]);
+  assert.deepEqual(request[0].content, [
+    { type: "text", text: "Platform instruction" }, { type: "text", text: "Host policy" },
+  ]);
+  assert.deepEqual(request[0].source.sections.map(section => section.name), ["host:prompt:first", "host:system:policy"]);
+  assert.equal(request[0].source.reset, true);
   const head = contexts[0].createOptions.seed.find(event => event.surfaceOp === "append");
   assert.equal(head.type, "system/message");
   assert.deepEqual(head.data.message.content, []);
@@ -179,6 +193,7 @@ test("native composition supplies session projections and uses the official Mess
   await runDeepSeekHarnessSession(sessionInput());
   const ctx = contexts[0];
   assert.ok(ctx.plugins.includes(SessionProjections));
+  assert.ok(ctx.plugins.indexOf(SessionProjections) < ctx.plugins.indexOf(SystemPrompt));
   assert.ok(ctx.plugins.indexOf(SessionProjections) < ctx.plugins.indexOf(AgentLoop));
   assert.equal(ctx.adapter.connection.options().protocol, "messages");
   assert.equal(ctx.adapter.connection.options().baseURL, "https://example.invalid");

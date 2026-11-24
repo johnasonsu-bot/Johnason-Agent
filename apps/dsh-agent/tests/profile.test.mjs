@@ -8,6 +8,21 @@ import { createRequire } from 'node:module';
 import { prepareProfile } from '../src/profile.mjs';
 import { createPluginPlan } from '../src/plugins/index.mjs';
 
+test('Web retains token authentication without enabling new browser pairing', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'dsh-web-auth-boundary-'));
+  const upstreamRoot = fileURLToPath(new URL('../../../third_party/deepseek-harness', import.meta.url));
+  const launch = { dataRoot, upstreamRoot, mode: 'web', args: ['web'] };
+  await prepareProfile(launch);
+  await writeFile(join(dataRoot, 'profiles/web/cordis.patch.yml'), JSON.stringify([{ id: 'remote-connection', disabled: false }]));
+  const prepared = await prepareProfile(launch);
+  assert.equal(prepared.rows.find(row => row.id === 'remote-connection')?.disabled, true);
+  const tokenAuthentication = prepared.rows.find(row => row.id === 'authentication-token');
+  assert.ok(tokenAuthentication, 'Native token authentication remains installed');
+  assert.notEqual(tokenAuthentication.disabled, true);
+  const emitted = JSON.parse(await readFile(prepared.overlayPath, 'utf8'));
+  assert.ok(emitted.some(row => row.id === 'remote-connection' && row.disabled === true));
+});
+
 for (const [name, id] of [['@johnason/dsh-memory-ui', 'memory-ui'], ['@johnason/dsh-model-api', 'model-api'], ['@johnason/dsh-local-models', 'local-models']]) {
 test(`${name} is installed without duplicate activation or overriding an explicit disable`, async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'dsh-local-bundle-'));

@@ -22,6 +22,7 @@ export const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 export class LlmError extends Error {}
 export const assertObjectJsonSchema = () => {};
 
+export const createMessage = input => Object.freeze({ ...input, id: randomUUID() });
 export const createUserMessage = input => Object.freeze({
   ...input, id: randomUUID(), role: "user",
 });

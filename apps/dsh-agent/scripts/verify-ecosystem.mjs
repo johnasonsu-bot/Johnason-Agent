@@ -34,7 +34,7 @@ assert.notEqual(dataRoot, workspace, 'Use distinct test profile and workspace di
 assert.equal(JSON.parse(await readFile(join(dataRoot, 'johnason-ecosystem.json'), 'utf8')).schema, 'johnason.ecosystem.v1');
 const patch = join(dataRoot, 'johnason-ecosystem.patch.json');
 const overlay = JSON.parse(await readFile(patch, 'utf8'));
-const disabled = ['web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-agents', 'web-ui-market',
+const disabled = ['remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-agents', 'web-ui-market',
   'deepseek-account', 'account-controller', 'ui-account-notifications', 'ui-settings-account'];
 for (const id of disabled) assert.equal(overlay.find(row => row.id === id)?.disabled, true, `${id} must remain disabled`);
 assert.deepEqual(overlay.find(row => row.id === 'llm-subscriptions')?.config.providers, ['codex']);
@@ -78,6 +78,7 @@ try {
   assert.equal((await fetch(origin)).status, 401, 'Unauthenticated access remains denied');
   const client = await authenticateWeb(output, origin);
   assert.equal((await client.fetch('/')).status, 200);
+  assert.equal((await client.fetch('/pairing/client.js')).status, 404, 'Browser pairing is not served');
   stage = 'browser-load';
   browser = await chromium.launch({ headless: true,
     executablePath: process.env.DSH_TEST_BROWSER_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });

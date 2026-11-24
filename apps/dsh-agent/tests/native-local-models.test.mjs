@@ -35,8 +35,13 @@ test('bundled Skill drives a Jev-style decision and local worker inside a native
     res.writeHead(200, { 'content-type': 'text/event-stream' });
     const base = { id: randomUUID(), object: 'chat.completion.chunk', created: 1, model: body.model };
     const priorTools = body.messages.filter(message => message.role === 'tool');
-    const batchRequested = body.messages.some(message => message.role === 'user' && typeof message.content === 'string' && message.content.includes('BATCH_200_DECISIONS'));
-    const cancelBatchRequested = body.messages.some(message => message.role === 'user' && typeof message.content === 'string' && message.content.includes('CANCEL_BATCH_TEST'));
+    // The native adapter may encode user text as OpenAI text blocks.
+    const userText = body.messages.filter(message => message.role === 'user').map(message =>
+      typeof message.content === 'string' ? message.content
+        : message.content.filter(part => part.type === 'text').map(part => part.text).join('\n'),
+    ).join('\n');
+    const batchRequested = userText.includes('BATCH_200_DECISIONS');
+    const cancelBatchRequested = userText.includes('CANCEL_BATCH_TEST');
     let delta, finish;
     if (!body.tools?.length) { delta = { content: 'Fixture title' }; finish = 'stop'; }
     else if (cancelBatchRequested) {

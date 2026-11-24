@@ -132,7 +132,12 @@ export async function prepareProfile(config, options = {}) {
     boot.writeProfileManifest(profileDir, manifest);
     loaded = boot.loadProfile('johnason-dsh', profile, anchor, config.dataRoot);
   }
-  const overlay = plugins.profileOverlay(platform);
+  // New upstream pairing methods require a separate opt-in. Keep this policy
+  // in the final local overlay so composed and emitted configurations agree.
+  const overlay = [
+    ...(config.mode === 'web' ? [{ id: 'remote-connection', disabled: true }] : []),
+    ...plugins.profileOverlay(platform),
+  ];
   // Native headless now disables its ambient credential provider. Johnason must
   // retain the encrypted provider; user overrides are still validated afterward.
   const modePatches = config.mode === 'headless' ? [{ id: 'credentials', disabled: false }] : [];

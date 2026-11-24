@@ -5,6 +5,8 @@ import { textStream, toolCallStream } from "./fixtures/messages-stream.mjs";
 
 import { Context } from "../../../../third_party/deepseek-harness/vendor/cordis/lib/index.js";
 import SystemPrompt from "../../../../third_party/deepseek-harness/packages/core/system-prompt/lib/index.js";
+import SessionProjections from "../../../../third_party/deepseek-harness/packages/session/session-projection/lib/index.js";
+import { Session, SessionId } from "../../../../third_party/deepseek-harness/packages/core/session/lib/index.js";
 import * as NativeToolExecutor from "../../../../third_party/deepseek-harness/packages/core/tool-executor-native/lib/index.js";
 import ToolRuntime from "../../../../third_party/deepseek-harness/packages/core/tools/lib/index.js";
 
@@ -17,6 +19,9 @@ import {
 
 async function toolContext() {
   const ctx = new Context();
+  // SystemPrompt owns a durable admission projection in alpha2; register its
+  // dependency just as the production native Session composition does.
+  await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {
     includeHarnessIdentity: false,
     includeRuntimeContext: false,
@@ -385,6 +390,54 @@ test("native Session records the platform call and completed result in one lifec
     assert.deepEqual(requests[0].tools.map(tool => tool.name), ["platform_lookup"]);
   } finally {
     await new Promise(resolve => server.close(resolve));
+  }
+});
+
+
+test("native Session restores two historical turns under the current system policy and remains restorable", async () => {
+  const upstream = await localDeepSeekScript([textStream("Current answer")]);
+  const history = [
+    { role: "user", content: "First question" },
+    { role: "assistant", content: "First answer" },
+    { role: "user", content: "Second question" },
+    { role: "assistant", content: "Second answer" },
+  ];
+  try {
+    const result = await runDeepSeekHarnessSession(nativeSessionInput(upstream.baseUrl, {
+      toolManifest: [],
+      materialized: {
+        promptSections: [{ section_id: "first", content: "Platform instruction" }],
+        contextItems: [],
+        messages: [
+          { message_id: "policy", role: "system", content: "Host policy" },
+          ...history, { role: "user", content: "Current question" },
+        ],
+      },
+    }));
+    assert.equal(result.content, "Current answer");
+    assert.equal(upstream.requests.length, 1);
+    assert.equal(upstream.requests[0].system, "Platform instruction\n\nHost policy");
+    assert.deepEqual(upstream.requests[0].messages, [
+      ...history, { role: "user", content: "Current question" },
+    ].map(({ role, content }) => ({ role, content: [{ type: "text", text: content }] })));
+
+    // Validate the actual production event log with the real native Session
+    // restore path, including the prompt-head replacement after seeded history.
+    const restored = Session.create(SessionId("restored-native-history"), result.nativeEvents);
+    const messages = restored.surface.nodes.map(seq => {
+      const event = restored.eventAt(seq);
+      return event.type === "user/message" ? event.data : event.data.message;
+    });
+    assert.deepEqual(messages.map(message => message.role), ["system", "user", "assistant", "user", "assistant", "user", "assistant"]);
+    assert.deepEqual(messages.map(message => message.content.map(block => block.text).join("\n\n")), [
+      "Platform instruction\n\nHost policy", ...history.map(message => message.content), "Current question", "Current answer",
+    ]);
+    assert.equal(messages[0].source.reset, true);
+    assert.deepEqual(messages[0].source.sections.map(section => section.name), ["host:prompt:first", "host:system:policy"]);
+    assert.equal(result.nativeEvents.at(-1).type, "turn/end");
+    assert.equal(result.nativeEvents.at(-1).data.reason.kind, "completed");
+  } finally {
+    await upstream.close();
   }
 });
 

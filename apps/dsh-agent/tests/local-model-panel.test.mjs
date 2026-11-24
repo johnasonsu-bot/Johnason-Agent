@@ -298,8 +298,10 @@ test('a delayed first settings load keeps editing locked until the loaded draft 
 
 test('host bundle delegates to its configured implementation with settings', async () => {
   const require = createRequire(new URL('../../../third_party/deepseek-harness/apps/cli/package.json', import.meta.url));
+  // Resolve before registering: Node also routes require.resolve through this hook.
+  const schemaURL = pathToFileURL(require.resolve('@deepseek-ai/schemastery')).href;
   const hooks = registerHooks({ resolve(specifier, context, next) {
-    if (specifier === '@deepseek-ai/schemastery') return { url: pathToFileURL(require.resolve(specifier)).href, shortCircuit: true };
+    if (specifier === '@deepseek-ai/schemastery') return { url: schemaURL, shortCircuit: true };
     return next(specifier, context);
   } });
   let host;

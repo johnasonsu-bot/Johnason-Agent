@@ -7,7 +7,7 @@ import { ecosystemOverlay, ecosystemPlan, runEcosystemPlan, subscriptionRuntimeD
 
 test('ecosystem keeps remote bridges off and configures only a local Ollama route', () => {
   const rows = ecosystemOverlay(['gemma4:e4b']);
-  for (const id of ['web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-market']) {
+  for (const id of ['remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-market']) {
     assert.equal(rows.find(row => row.id === id).disabled, true);
   }
   const provider = rows.find(row => row.id === 'llm-pi-ai').config.providers['johnason-ollama'];

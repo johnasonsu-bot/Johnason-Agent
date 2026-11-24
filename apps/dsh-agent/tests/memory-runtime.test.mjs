@@ -97,12 +97,11 @@ async function fixture(t, options = {}) {
   const workspaceRoot = join(root, 'workspace'); mkdirSync(workspaceRoot);
   t.diagnostic(`Retained native integration fixture: ${root}`);
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, Prompt]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionProjections, Prompt]) await ctx.plugin(plugin);
   await ctx.plugin(Tools);
   if (options.ptc) ctx.tools.setExecutor(new PtcExecutor(ctx));
   else await ctx.plugin(NativeExecutor);
   await ctx.plugin(Agents);
-  await ctx.plugin(SessionProjections);
   await ctx.plugin(JsonlPersistence, { root: join(root, 'sessions'), compression: 'none' });
   await ctx.plugin(Loop, { agents: [] });
   await ctx.plugin(Sandbox);
