@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { apply } from '../browser/index.mjs';
 
 function registeredHandler(providers = []) {
@@ -60,8 +60,19 @@ test('local plugin metadata rejects writes, hostile origins, DNS rebinding and n
 test('native config slot renders functional local cards, refreshes state, and separates failures from missing configuration', { timeout: 30000 }, async t => {
   // Render the shipped factory with real React; all requests terminate at this test server.
   const requireNative = createRequire(new URL('../../../third_party/deepseek-harness/packages/client/ui-plugin-manager/package.json', import.meta.url));
-  const react = await readFile(join(dirname(requireNative.resolve('react')), 'umd/react.development.js'), 'utf8');
-  const reactDom = await readFile(join(dirname(requireNative.resolve('react-dom')), 'umd/react-dom.development.js'), 'utf8');
+  // React 19 no longer ships UMD builds. Bundle the exact frozen native React
+  // and react-dom/client packages in memory using the native build toolchain.
+  const requireTooling = createRequire(new URL('../../../third_party/deepseek-harness/package.json', import.meta.url));
+  const requireTsx = createRequire(requireTooling.resolve('tsx/package.json'));
+  const { build } = requireTsx('esbuild');
+  const reactBundle = await build({
+    stdin: { resolveDir: fileURLToPath(new URL('../../../third_party/deepseek-harness', import.meta.url)),
+      contents: `import * as React from ${JSON.stringify(requireNative.resolve('react'))};
+      import * as ReactDOM from ${JSON.stringify(requireNative.resolve('react-dom/client'))};
+      window.React = React; window.ReactDOM = ReactDOM;` },
+    bundle: true, write: false, platform: 'browser', format: 'iife',
+    define: { 'process.env.NODE_ENV': '"development"' },
+  });
   const client = await readFile(new URL('../browser/client.js', import.meta.url), 'utf8');
   let stage = 'empty';
   const requests = [];
@@ -80,8 +91,7 @@ test('native config slot renders functional local cards, refreshes state, and se
   t.after(() => browser.close());
   const page = await browser.newPage();
   await page.goto(url);
-  await page.addScriptTag({ content: react });
-  await page.addScriptTag({ content: reactDom });
+  await page.addScriptTag({ content: reactBundle.outputFiles[0].text });
   await page.evaluate(() => {
     window.registrations = [];
     window.__ModuleLoader__ = { load(module) { window.plugin = module.factory(id => { if (id === 'react') return window.React; throw new Error(id); }); } };

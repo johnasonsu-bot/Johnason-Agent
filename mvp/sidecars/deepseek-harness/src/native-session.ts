@@ -1,6 +1,6 @@
 import {
   Context, AgentLoop, AgentRegistry, SessionStore, SessionId,
-  SessionProjections, SystemPrompt, ToolRuntime, NativeToolExecutor, assertObjectJsonSchema,
+  SessionProjections, SystemPrompt, ToolRuntime, NativeToolRegistry, assertObjectJsonSchema,
   LlmRuntime, LlmError, createAssistantMessage, createSystemMessage,
   createUserMessage, DeepSeekAdapter, resolveAdapterOptions, MAX_TIMER_DELAY_MS,
 } from "./platform-runtime.ts";
@@ -330,7 +330,7 @@ export async function runDeepSeekHarnessSession({
       personaPrefix: "",
     });
     await ctx.plugin(ToolRuntime);
-    await ctx.plugin(NativeToolExecutor);
+    await ctx.plugin(NativeToolRegistry);
     if (toolManifest.length !== 0) {
       registerPlatformTools(ctx, { toolManifest, runIdentity, executeTool });
     }

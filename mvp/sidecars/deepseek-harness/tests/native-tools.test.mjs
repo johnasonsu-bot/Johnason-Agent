@@ -7,7 +7,7 @@ import { Context } from "../../../../third_party/deepseek-harness/vendor/cordis/
 import SystemPrompt from "../../../../third_party/deepseek-harness/packages/core/system-prompt/lib/index.js";
 import SessionProjections from "../../../../third_party/deepseek-harness/packages/session/session-projection/lib/index.js";
 import { Session, SessionId } from "../../../../third_party/deepseek-harness/packages/core/session/lib/index.js";
-import * as NativeToolExecutor from "../../../../third_party/deepseek-harness/packages/core/tool-executor-native/lib/index.js";
+import * as NativeToolRegistry from "../../../../third_party/deepseek-harness/packages/core/tool-registry-native/lib/index.js";
 import ToolRuntime from "../../../../third_party/deepseek-harness/packages/core/tools/lib/index.js";
 
 import {
@@ -28,7 +28,7 @@ async function toolContext() {
     personaPrefix: "",
   });
   await ctx.plugin(ToolRuntime);
-  await ctx.plugin(NativeToolExecutor);
+  await ctx.plugin(NativeToolRegistry);
   return ctx;
 }
 
@@ -221,7 +221,7 @@ test("invalid native manifest registration leaves no partially registered platfo
       runIdentity: IDENTITY,
       executeTool: async () => ({ status: "completed", output: null }),
     }));
-    assert.deepEqual(ctx.tools.schemas(), []);
+    assert.deepEqual(ctx.tools.getAll(), []);
   } finally {
     await ctx.fiber.dispose();
   }
@@ -239,7 +239,7 @@ test("second native registration failure rolls back the first registered platfor
       runIdentity: IDENTITY,
       executeTool: async () => ({ status: "completed", output: null }),
     }), /reserved/);
-    assert.deepEqual(ctx.tools.schemas(), []);
+    assert.deepEqual(ctx.tools.getAll(), []);
   } finally {
     await ctx.fiber.dispose();
   }
@@ -261,7 +261,7 @@ test("native adapter rejects duplicate ids, unsupported schemas, and invalid tim
         runIdentity: IDENTITY,
         executeTool: async () => ({ status: "completed", output: null }),
       }));
-      assert.deepEqual(ctx.tools.schemas(), []);
+      assert.deepEqual(ctx.tools.getAll(), []);
     } finally {
       await ctx.fiber.dispose();
     }
@@ -278,7 +278,7 @@ test("native adapter accepts the Node timer boundary and rejects overflow", asyn
       runIdentity: IDENTITY,
       executeTool: async () => ({ status: "completed", output: null }),
     });
-    assert.deepEqual(accepted.tools.schemas().map(tool => tool.name), ["platform_lookup"]);
+    assert.deepEqual(accepted.tools.getAll().map(tool => tool.name), ["platform_lookup"]);
   } finally {
     await accepted.fiber.dispose();
   }
@@ -290,7 +290,7 @@ test("native adapter accepts the Node timer boundary and rejects overflow", asyn
       runIdentity: IDENTITY,
       executeTool: async () => ({ status: "completed", output: null }),
     }), /timeout/);
-    assert.deepEqual(rejected.tools.schemas(), []);
+    assert.deepEqual(rejected.tools.getAll(), []);
   } finally {
     await rejected.fiber.dispose();
   }
@@ -306,7 +306,7 @@ test("native adapter rejects an incomplete platform run identity", async () => {
       runIdentity: incompleteIdentity,
       executeTool: async () => ({ status: "completed", output: null }),
     }), /identity/);
-    assert.deepEqual(ctx.tools.schemas(), []);
+    assert.deepEqual(ctx.tools.getAll(), []);
   } finally {
     await ctx.fiber.dispose();
   }

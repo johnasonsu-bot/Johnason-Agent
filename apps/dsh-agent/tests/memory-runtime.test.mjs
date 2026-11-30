@@ -16,8 +16,8 @@ const { default: Sessions, KNOWN_SESSION_EVENT_TYPES } = await import('@deepseek
   return native('core/session');
 });
 const { default: Tools } = await native('core/tools');
-const NativeExecutor = await native('core/tool-executor-native');
-const { PtcExecutor } = await native('core/tool-executor-ptc');
+const NativeRegistry = await native('core/tool-registry-native');
+const { PtcToolRegistry } = await native('core/tool-registry-ptc');
 const { default: Prompt } = await native('core/system-prompt');
 const { default: Llm, createUserMessage, createSystemMessage, createToolResultMessage } = await native('llm/llm');
 const { default: Agents } = await native('core/agent');
@@ -99,8 +99,8 @@ async function fixture(t, options = {}) {
   const ctx = new Context();
   for (const plugin of [Llm, Sessions, SessionProjections, Prompt]) await ctx.plugin(plugin);
   await ctx.plugin(Tools);
-  if (options.ptc) ctx.tools.setExecutor(new PtcExecutor(ctx));
-  else await ctx.plugin(NativeExecutor);
+  if (options.ptc) ctx.tools.setRoot(new PtcToolRegistry(ctx, { name: 'run_code' }));
+  else await ctx.plugin(NativeRegistry);
   await ctx.plugin(Agents);
   await ctx.plugin(JsonlPersistence, { root: join(root, 'sessions'), compression: 'none' });
   await ctx.plugin(Loop, { agents: [] });
@@ -174,9 +174,9 @@ test('required sandbox replaces deployment PTC transport with callable confined 
   assert.equal(result.value.stdout.trim(), f.workspaceRoot);
 });
 
-test('required sandbox rejects incompatible late executor before advertising an unusable transport', async t => {
+test('required sandbox rejects an incompatible late root before advertising an unusable transport', async t => {
   const f = await fixture(t); await f.configure();
-  assert.throws(() => f.agent.ctx.tools.setExecutor(new PtcExecutor(f.agent.ctx)), /Only one tool executor/);
+  assert.throws(() => f.agent.ctx.tools.setRoot(new PtcToolRegistry(f.agent.ctx, { name: 'run_code' })), /Only one root tool registry/);
   assert.ok((await advertisedNames(f.ctx, f.agent)).includes('memory_sandbox_run'));
   assert.equal((await advertisedNames(f.ctx, f.agent)).includes('run_code'), false);
   assert.equal(f.service.getSessionConfig(f.agent.id).sandbox.sandbox_required, true);
@@ -187,17 +187,19 @@ test('failed required-sandbox presentation preflight preserves the saved policy 
   const f = await fixture(t);
   registerNativeTool(f.ctx, 'Bash');
   await f.service.configureSession(f.agent.id, { ...f.config, sandbox: null }, { expectedVersion: 0 });
-  f.agent.ctx.tools.setExecutor(new PtcExecutor(f.agent.ctx));
+  const ptc = new PtcToolRegistry(f.agent.ctx, { name: 'run_code' });
+  f.agent.ctx.tools.setRoot(ptc);
   const before = f.service.getSessionConfig(f.agent.id);
-  const schemas = f.ctx.tools.schemas(f.agent).map(tool => tool.name);
+  const schemas = f.ctx.tools.getAll(f.agent).map(tool => tool.name);
   const seq = f.agent.session.seq;
   await assert.rejects(f.service.configureSession(f.agent.id, f.config, { expectedVersion: 1 }),
     { code: 'SANDBOX_REQUIREMENT_UNSUPPORTED' });
   assert.deepEqual(f.service.getSessionConfig(f.agent.id), before);
   assert.equal(f.agent.session.seq, seq);
-  assert.deepEqual(f.ctx.tools.schemas(f.agent).map(tool => tool.name), schemas);
-  assert.ok(f.ctx.tools.get('Bash', f.agent));
-  assert.equal(f.ctx.tools.get('run_code', f.agent), undefined, 'PTC transport is not a registry capability');
+  assert.deepEqual(f.ctx.tools.getAll(f.agent).map(tool => tool.name), schemas);
+  assert.ok(ptc.bindings(f.agent).some(tool => tool.name === 'Bash'), 'Failed configuration must retain existing PTC bindings');
+  assert.equal(f.ctx.tools.get('Bash', f.agent), undefined, 'PTC bindings must not become directly callable');
+  assert.ok(f.ctx.tools.get('run_code', f.agent), 'Failed configuration must retain the original PTC root entry');
   assert.equal(f.ctx.tools.get('memory_sandbox_run', f.agent), undefined);
   await f.service.barrier(f.agent.id);
   assert.equal((await readStored(f.ctx.sessionPersistence, f.agent.id)).events.filter(event => event.type === 'memory-recovery/config').length, 1);
@@ -208,7 +210,7 @@ test('persisted required session reopens with a confined catalog before its firs
   await f.ctx.sessions.flush(f.agent.session);
   await f.ctx.fiber.dispose();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, Prompt, Tools, NativeExecutor, Agents]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, Prompt, Tools, NativeRegistry, Agents]) await ctx.plugin(plugin);
   await ctx.plugin(SessionProjections);
   await ctx.plugin(JsonlPersistence, { root: join(f.root, 'sessions'), compression: 'none' });
   await ctx.plugin(Loop, { agents: [] });

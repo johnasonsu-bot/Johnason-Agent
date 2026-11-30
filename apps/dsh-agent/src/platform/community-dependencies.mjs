@@ -10,6 +10,7 @@ export const COMMUNITY_DEPENDENCY_PINS = Object.freeze({
   '@linxin666/dsh-client-ui-skin-center': '0.4.18',
   '@linxin666/dsh-pet': '0.4.18',
   marked: '18.2.0',
+  ws: '8.23.0',
 });
 
 function isMapping(value) {

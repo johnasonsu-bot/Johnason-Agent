@@ -11,6 +11,7 @@ const expectedPins = {
   '@linxin666/dsh-client-ui-skin-center': '0.4.18',
   '@linxin666/dsh-pet': '0.4.18',
   marked: '18.2.0',
+  ws: '8.23.0',
 };
 
 async function fixture(source) {
@@ -31,7 +32,7 @@ function loadWorkspace(source) {
   return nativeRequire()('js-yaml').load(source);
 }
 
-test('a generated profile workspace receives the five exact community dependency pins', async () => {
+test('a generated profile workspace receives the verified exact community dependency pins', async () => {
   const { dataRoot, path } = await fixture("packages:\n  - '.'\n");
   await applyPins(dataRoot);
   assert.deepEqual(loadWorkspace(await readFile(path, 'utf8')), {
@@ -71,6 +72,7 @@ overrides:
   '@linxin666/dsh-client-ui-skin-center': '0.4.18'
   '@linxin666/dsh-pet': '0.4.18'
   marked: '18.2.0'
+  ws: '8.23.0'
 `;
   const { dataRoot, path } = await fixture(original);
   const fixedTime = new Date('2000-01-01T00:00:00Z');
@@ -96,6 +98,7 @@ test('every conflicting community pin is rejected without changing the workspace
 test('more specific community selectors cannot bypass an already present exact pin', async t => {
   for (const selector of [
     'foo>marked',
+    'dshmarket>ws',
     'marked@<19',
     'marked@>=18.0.0',
     ' foo@^1.0.0> marked@>=18 <19 ',

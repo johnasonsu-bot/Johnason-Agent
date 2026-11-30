@@ -8,6 +8,7 @@ import { createPluginPlan } from './plugins/index.mjs';
 export async function runNative(config, dependencies = {}) {
   const platform = dependencies.platform ?? await loadLaunchPlatform(config.upstreamRoot);
   config.invocation = platform.parseArgs(config.args);
+  if (config.invocation.mode === 'exit') return config.invocation.exitCode;
   const plugins = dependencies.plugins ?? createPluginPlan(config);
   const compose = dependencies.prepareProfile ?? prepareProfile;
   const prepared = await compose(config, { plugins });

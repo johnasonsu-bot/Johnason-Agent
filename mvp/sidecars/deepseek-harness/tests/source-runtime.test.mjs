@@ -17,7 +17,7 @@ const exportsByPath = new Map([
   ["packages/core/session/lib/index.js", "SessionStore as default, Session, SessionId"],
   ["packages/session/session-projection/lib/index.js", "SessionProjections as default"],
   ["packages/core/system-prompt/lib/index.js", "SystemPrompt as default"],
-  ["packages/core/tool-executor-native/lib/index.js", "NativeToolExecutor"],
+  ["packages/core/tool-registry-native/lib/index.js", "NativeToolRegistry"],
   ["packages/core/tools/lib/index.js", "ToolRuntime as default, assertObjectJsonSchema"],
   ["packages/llm/llm/lib/index.js", "LlmRuntime as default, LlmError, createAssistantMessage, createUserMessage, createSystemMessage"],
   ["packages/llm/llm-deepseek/lib/index.js", "DeepSeekAdapter, resolveAdapterOptions"],
