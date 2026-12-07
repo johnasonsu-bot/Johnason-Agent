@@ -23,7 +23,7 @@ const baseOptions = {
     DEEPSEEK_API_KEY: 'synthetic-secret-do-not-use',
     AWS_SECRET_ACCESS_KEY: 'synthetic-secret-do-not-use',
   },
-  nodeVersion: '24.14.1',
+  nodeVersion: '24.22.3',
 }
 
 test('exports the launch resolver and defaults to an isolated data root', async () => {
@@ -87,14 +87,18 @@ test('plugin requires a workspace and forwards only plugin arguments', async () 
   assert.deepEqual(result.args, ['plugin', '--profile', 'tui', 'add', '@example/tool'])
 })
 
-test('rejects unsupported Node versions, malformed options, and unknown modes', async () => {
+test('rejects Node versions outside the pinned official release engine range', async () => {
   const { resolveLaunch } = await loadLauncher()
-  for (const nodeVersion of ['22.20.0', '24.8.9', '20.19.0', '23.0.0']) {
-    assert.throws(() => resolveLaunch(['web'], { ...baseOptions, nodeVersion }), /Node.*24\.9/i)
+  for (const nodeVersion of ['20.19.0', '22.20.0', '23.0.0', '24.9.0', '24.14.1', '24.22.2', '25.99.0', '26.0.0', '26.13.0', '26.13.1-rc.1']) {
+    assert.throws(() => resolveLaunch(['web'], { ...baseOptions, nodeVersion }), /Node.*unsupported/i, nodeVersion)
   }
-  for (const nodeVersion of ['24.9.0', '24.14.1', '25.1.0', '26.0.0']) {
-    assert.doesNotThrow(() => resolveLaunch(['web'], { ...baseOptions, nodeVersion }))
+  for (const nodeVersion of ['24.22.3', '24.22.4', '24.23.0', '26.13.1', '26.14.0', '27.0.0']) {
+    assert.doesNotThrow(() => resolveLaunch(['web'], { ...baseOptions, nodeVersion }), nodeVersion)
   }
+})
+
+test('rejects malformed options and unknown modes', async () => {
+  const { resolveLaunch } = await loadLauncher()
   assert.throws(() => resolveLaunch(['web', '--port', '0'], baseOptions), /port/i)
   assert.throws(() => resolveLaunch(['web', '--port', '65536'], baseOptions), /port/i)
   assert.throws(() => resolveLaunch(['web', '--port'], baseOptions), /--port.*value/i)

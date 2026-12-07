@@ -12,6 +12,8 @@ const expectedPins = {
   '@linxin666/dsh-pet': '0.4.18',
   marked: '18.2.0',
   ws: '8.23.0',
+  'js-yaml': '4.3.2',
+  undici: '7.30.2',
 };
 
 async function fixture(source) {
@@ -73,6 +75,8 @@ overrides:
   '@linxin666/dsh-pet': '0.4.18'
   marked: '18.2.0'
   ws: '8.23.0'
+  js-yaml: '4.3.2'
+  undici: '7.30.2'
 `;
   const { dataRoot, path } = await fixture(original);
   const fixedTime = new Date('2000-01-01T00:00:00Z');
@@ -99,6 +103,8 @@ test('more specific community selectors cannot bypass an already present exact p
   for (const selector of [
     'foo>marked',
     'dshmarket>ws',
+    'dshmarket>js-yaml',
+    'dsh-plugin-subscriptions>undici@^7',
     'marked@<19',
     'marked@>=18.0.0',
     ' foo@^1.0.0> marked@>=18 <19 ',

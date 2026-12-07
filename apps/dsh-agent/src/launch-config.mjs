@@ -1,4 +1,5 @@
-import { inspectPlatformBuild, platformPaths } from './platform/runtime.mjs'
+import { DEFAULT_UPSTREAM_ROOT, inspectPlatformBuild, platformPaths } from './platform/runtime.mjs'
+import { readFileSync } from 'node:fs'
 import { join, resolve, isAbsolute } from 'node:path'
 
 const SAFE_ENV_KEYS = new Set([
@@ -6,12 +7,25 @@ const SAFE_ENV_KEYS = new Set([
 ])
 
 function assertSupportedNode(nodeVersion) {
-  const match = /^(\d+)\.(\d+)\.(\d+)(?:-|$)/.exec(nodeVersion)
+  const match = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/.exec(nodeVersion)
   if (!match) throw new Error(`Invalid Node version: ${nodeVersion}`)
-  const major = Number(match[1])
-  const minor = Number(match[2])
-  if (!((major === 24 && minor >= 9) || major >= 25)) {
-    throw new Error(`Node ${nodeVersion} is unsupported; use Node 24.9 or newer`)
+  // Read the pinned source's contract so a later official upgrade cannot leave
+  // this launcher silently accepting an older runtime. Fail closed if upstream
+  // switches to a range grammar this boundary has not yet reviewed.
+  const range = JSON.parse(readFileSync(join(DEFAULT_UPSTREAM_ROOT, 'package.json'), 'utf8')).engines?.node
+  const bounds = /^\^(\d+)\.(\d+)\.(\d+) \|\| >=(\d+)\.(\d+)\.(\d+)$/.exec(range ?? '')
+  if (!bounds || Number(bounds[1]) === 0) throw new Error('Unsupported pinned Node engine contract')
+  const version = match.slice(1, 4).map(Number)
+  const lts = bounds.slice(1, 4).map(Number)
+  const current = bounds.slice(4, 7).map(Number)
+  const atLeast = minimum => {
+    for (let i = 0; i < 3; i++) {
+      if (version[i] !== minimum[i]) return version[i] > minimum[i]
+    }
+    return true
+  }
+  if (match[4] || !((version[0] === lts[0] && atLeast(lts)) || atLeast(current))) {
+    throw new Error(`Node ${nodeVersion} is unsupported; pinned DSH requires ${range}`)
   }
 }
 function takeValue(argv, index, option) {

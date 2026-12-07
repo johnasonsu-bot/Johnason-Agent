@@ -20,6 +20,7 @@ const modules = {
   llm: stub('let id = 0; export const createUserMessage = value => ({ id: `source-message-${++id}`, role: "user", ...value });'),
 };
 const nativeAliases = {
+  '@deepseek-ai/dsh-session': native('core/session/src/index.ts'),
   '@deepseek-ai/dsh-brand': native('util/brand/src/index.ts'),
   '@deepseek-ai/dsh-util-values': native('util/values/src/index.ts'),
   '@deepseek-ai/dsh-session-format': native('session/session-format/src/index.ts'),
@@ -43,7 +44,7 @@ let memoryPlugin, SurfaceManager, restoreReleasedV3Artifact, assertReleasedEvent
 try {
   memoryPlugin = await import(pluginUrl);
   ({ retainRequiredEventTypes, snapshotSessionEvents } = await import(memoryApiUrl));
-  ({ SurfaceManager } = await import(native('core/session/src/surface.ts')));
+  ({ SurfaceManager } = await import(native('core/session-store/src/surface.ts')));
   ({ restoreReleasedV3Artifact } = await import(native('session/session-format-v2-to-v3/src/validation.ts')));
   ({ assertReleasedEventPayload } = await import(native('session/session-format-v0-to-v1/src/validation.ts')));
   ({ KNOWN_SESSION_EVENT_TYPES } = await import(modules.session));

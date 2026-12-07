@@ -25,17 +25,25 @@ async function nativeWorkspaces(f) {
 async function seedNativeSession(root, workspace, sessionId, events) {
   const require = createRequire(new URL('../../../third_party/deepseek-harness/apps/cli/package.json', import.meta.url));
   const { Context } = require('@deepseek-ai/cordis');
-  const { default: Sessions } = await import('../../../third_party/deepseek-harness/packages/core/session/lib/index.js');
+  const { default: Sessions } = await import('../../../third_party/deepseek-harness/packages/core/session-store/lib/index.js');
   const Persistence = await import('../../../third_party/deepseek-harness/packages/session/session-persistence-jsonl/lib/index.js');
+  const { default: SessionData } = await import('../../../third_party/deepseek-harness/packages/session/session-data-persisted/lib/index.js');
   const ctx = new Context();
   try {
     await ctx.plugin(Sessions);
+    await ctx.plugin(SessionData);
     await ctx.plugin(Persistence, { root: join(root, 'sessions'), compression: 'zstd', packChunks: false });
-    const session = ctx.sessions.create(sessionId, { meta: { cwd: workspace } });
-    for (const [type, data] of events) session.append(type, data);
-    const handle = await ctx.sessionPersistence.create(session.header, { inheritedEventCount: session.inheritedEventCount });
-    try { await handle.append(session.snapshotEvents()); await handle.flush(); }
-    finally { await handle.close(); }
+    const data = await ctx.sessionData.create(sessionId, { cwd: workspace });
+    try {
+      const session = ctx.sessions.prepare(data, { mode: 'create' });
+      await data.flush();
+      const leave = ctx.sessions.enter(session);
+      try {
+        ctx.sessions.announce(session);
+        for (const [type, payload] of events) session.append(type, payload);
+        await ctx.sessions.flush(session);
+      } finally { leave(); }
+    } finally { await data.close(); }
   } finally { await ctx.fiber.dispose(); }
 }
 

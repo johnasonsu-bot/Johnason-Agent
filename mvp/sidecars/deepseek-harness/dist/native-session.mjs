@@ -1,5 +1,5 @@
 import {
-  Context, AgentLoop, AgentRegistry, SessionStore, SessionId,
+  Context, AgentLoop, AgentRegistry, SessionStore, SessionData, Session, SessionId,
   SessionProjections, SystemPrompt, ToolRuntime, NativeToolRegistry, assertObjectJsonSchema,
   LlmRuntime, LlmError, createAssistantMessage, createSystemMessage,
   createUserMessage, DeepSeekAdapter, resolveAdapterOptions, MAX_TIMER_DELAY_MS,
@@ -182,12 +182,14 @@ export function registerPlatformTools(ctx, {
 
 
 async function historySeed(messages, provider, model, sessionId) {
-  // Seed construction has its own store, so historical facts never publish as
+  // Seed construction has its own data, so historical facts never publish as
   // new live events on the host run's observation channel.
   const owner = new Context();
-  await owner.plugin(SessionStore);
+  let data;
   try {
-    const seed = owner.sessions.create(SessionId(`${sessionId}:seed`));
+    await owner.plugin(SessionData);
+    data = await owner.sessionData.create(SessionId(`${sessionId}:seed`));
+    const seed = Session.fromData(data, { mode: "create" });
     let turn = 0;
     let openStep = false;
     if (messages.length !== 0) {
@@ -239,7 +241,10 @@ async function historySeed(messages, provider, model, sessionId) {
       seed.append("turn/end", { turn, reason: { kind: "completed" } });
     }
     return seed.snapshotEvents();
-  } finally { await owner.fiber.dispose(); }
+  } finally {
+    try { await data?.close(); }
+    finally { await owner.fiber.dispose(); }
+  }
 }
 
 
@@ -323,6 +328,9 @@ export async function runDeepSeekHarnessSession({
   try {
     await ctx.plugin(LlmRuntime);
     await ctx.plugin(SessionStore);
+    // Without a persistence backend this native service owns only in-memory
+    // data; the host remains the only filesystem and operation boundary.
+    await ctx.plugin(SessionData);
     await ctx.plugin(SessionProjections);
     await ctx.plugin(SystemPrompt, {
       includeHarnessIdentity: false,

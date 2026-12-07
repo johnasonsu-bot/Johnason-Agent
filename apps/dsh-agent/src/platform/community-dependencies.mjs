@@ -11,6 +11,8 @@ export const COMMUNITY_DEPENDENCY_PINS = Object.freeze({
   '@linxin666/dsh-pet': '0.4.18',
   marked: '18.2.0',
   ws: '8.23.0',
+  'js-yaml': '4.3.2',
+  undici: '7.30.2',
 });
 
 function isMapping(value) {

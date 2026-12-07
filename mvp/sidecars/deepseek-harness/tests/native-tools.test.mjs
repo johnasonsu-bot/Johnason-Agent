@@ -6,7 +6,9 @@ import { textStream, toolCallStream } from "./fixtures/messages-stream.mjs";
 import { Context } from "../../../../third_party/deepseek-harness/vendor/cordis/lib/index.js";
 import SystemPrompt from "../../../../third_party/deepseek-harness/packages/core/system-prompt/lib/index.js";
 import SessionProjections from "../../../../third_party/deepseek-harness/packages/session/session-projection/lib/index.js";
-import { Session, SessionId } from "../../../../third_party/deepseek-harness/packages/core/session/lib/index.js";
+import { Session } from "../../../../third_party/deepseek-harness/packages/core/session-store/lib/index.js";
+import { SessionId, buildSessionHeader, checkSessionLog } from "../../../../third_party/deepseek-harness/packages/core/session/lib/index.js";
+import { ArraySessionData } from "../../../../third_party/deepseek-harness/packages/core/session-data/lib/index.js";
 import * as NativeToolRegistry from "../../../../third_party/deepseek-harness/packages/core/tool-registry-native/lib/index.js";
 import ToolRuntime from "../../../../third_party/deepseek-harness/packages/core/tools/lib/index.js";
 
@@ -423,7 +425,9 @@ test("native Session restores two historical turns under the current system poli
 
     // Validate the actual production event log with the real native Session
     // restore path, including the prompt-head replacement after seeded history.
-    const restored = Session.create(SessionId("restored-native-history"), result.nativeEvents);
+    const restoredId = SessionId("restored-native-history");
+    const restoredData = new ArraySessionData(checkSessionLog(restoredId, buildSessionHeader(restoredId), result.nativeEvents));
+    const restored = Session.fromData(restoredData, { mode: "restore" });
     const messages = restored.surface.nodes.map(seq => {
       const event = restored.eventAt(seq);
       return event.type === "user/message" ? event.data : event.data.message;

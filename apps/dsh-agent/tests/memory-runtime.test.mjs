@@ -11,10 +11,12 @@ import { EffectStore } from '../src/effect-store.mjs';
 const native = path => import(new URL(`../../../third_party/deepseek-harness/packages/${path}/lib/index.js`, import.meta.url));
 const require = createRequire(new URL('../../../third_party/deepseek-harness/apps/cli/package.json', import.meta.url));
 const { Context } = require('@deepseek-ai/cordis');
-const { default: Sessions, KNOWN_SESSION_EVENT_TYPES } = await import('@deepseek-ai/dsh-session').catch(cause => {
+const { KNOWN_SESSION_EVENT_TYPES } = await import('@deepseek-ai/dsh-session').catch(cause => {
   if (cause.code !== 'ERR_MODULE_NOT_FOUND') throw cause;
   return native('core/session');
 });
+const { default: Sessions } = await native('core/session-store');
+const { default: SessionData } = await native('session/session-data-persisted');
 const { default: Tools } = await native('core/tools');
 const NativeRegistry = await native('core/tool-registry-native');
 const { PtcToolRegistry } = await native('core/tool-registry-ptc');
@@ -34,31 +36,31 @@ async function readStored(persistence, id, from = 0) {
 }
 
 async function prepareStoredSession(ctx, id) {
-  const handle = await ctx.sessionPersistence.open(id, 'write');
+  const data = await ctx.sessionData.open(id, { mode: 'write' });
   try {
-    const stored = await handle.read();
-    const session = ctx.sessions.prepare(id, { seed: stored.events, meta: handle.header,
-      inheritedEventCount: handle.inheritedEventCount, eventState: stored.eventState });
+    const session = ctx.sessions.prepare(data, { mode: 'restore' });
     // Constructor resume markers predate session/event routing.
-    await handle.append(session.snapshotEvents().slice(stored.events.length));
-    await handle.flush();
-    return { session, close: () => handle.close() };
-  } catch (cause) { await handle.close(); throw cause; }
+    await data.flush();
+    return { session, close: () => data.close() };
+  } catch (cause) { await data.close(); throw cause; }
 }
 
-async function createStoredSession(ctx, id, options) {
-  const session = ctx.sessions.prepare(id, options);
-  const handle = await ctx.sessionPersistence.create(session.header, { inheritedEventCount: session.inheritedEventCount });
+async function publishStoredSession(ctx, data) {
   try {
-    await handle.append(session.snapshotEvents());
+    const session = ctx.sessions.prepare(data, { mode: 'create' });
+    await data.flush();
     // The backend routes live events into this handle; the fixture owns its close.
     ctx.effect(function* () {
-      yield () => handle.close();
+      yield () => data.close();
       yield ctx.sessions.enter(session);
       ctx.sessions.announce(session);
     });
     return session;
-  } catch (cause) { await handle.close(); throw cause; }
+  } catch (cause) { await data.close(); throw cause; }
+}
+
+async function createStoredSession(ctx, id, options = {}) {
+  return publishStoredSession(ctx, await ctx.sessionData.create(id, options.meta, options));
 }
 
 function ensureNativeStep(session, { systemHead = false } = {}) {
@@ -97,7 +99,7 @@ async function fixture(t, options = {}) {
   const workspaceRoot = join(root, 'workspace'); mkdirSync(workspaceRoot);
   t.diagnostic(`Retained native integration fixture: ${root}`);
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, SessionProjections, Prompt]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, SessionProjections, Prompt]) await ctx.plugin(plugin);
   await ctx.plugin(Tools);
   if (options.ptc) ctx.tools.setRoot(new PtcToolRegistry(ctx, { name: 'run_code' }));
   else await ctx.plugin(NativeRegistry);
@@ -210,7 +212,7 @@ test('persisted required session reopens with a confined catalog before its firs
   await f.ctx.sessions.flush(f.agent.session);
   await f.ctx.fiber.dispose();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, Prompt, Tools, NativeRegistry, Agents]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, Prompt, Tools, NativeRegistry, Agents]) await ctx.plugin(plugin);
   await ctx.plugin(SessionProjections);
   await ctx.plugin(JsonlPersistence, { root: join(f.root, 'sessions'), compression: 'none' });
   await ctx.plugin(Loop, { agents: [] });
@@ -237,7 +239,7 @@ test('explicit new-session opt-in persists config and flushes sourced events, ol
   await f.ctx.sessions.flush(f.agent.session);
   assert.equal(f.service.status(f.agent.id).durableThroughSeq, user.seq);
   assert.equal(f.service.listMemories(f.agent.id).some(r => r.content.data?.content?.[0]?.text === 'remember project alpha'), true);
-  const old = f.ctx.sessions.create('old', { seed: f.agent.session.snapshotEvents(), meta: { cwd: f.workspaceRoot } });
+  const old = await createStoredSession(f.ctx, 'old', { seed: f.agent.session.snapshotEvents(), meta: { cwd: f.workspaceRoot } });
   assert.equal(f.service.getSessionConfig(old.id).enabled, false);
   await assert.rejects(f.service.configureSession(old.id, { ...f.config, agentId: old.id }, { expectedVersion: 0 }), /new|seed|scope/i);
   await assert.rejects(f.service.configureSession(f.agent.id, f.config, { expectedVersion: 0 }), /version/i);
@@ -262,24 +264,27 @@ test('fresh native permission initialization is allowed but seeded or started li
   assert.equal(configured.enabled, true);
   assert.equal(f.service.status(fresh.id).durableThroughSeq, 3);
   for (const [id, seed] of [['seeded-policy-only', initialEvents], ['seeded-empty', []]]) {
-    const historical = f.ctx.sessions.create(id, { seed, inheritedEventCount: seed.length, meta: { cwd: f.workspaceRoot, parentSession: fresh.id, isSeeded: true } });
+    const historical = await createStoredSession(f.ctx, id, { seed, inheritedEventCount: seed.length, meta: { cwd: f.workspaceRoot, parentSession: fresh.id, isSeeded: true } });
     assert.equal(f.service.getSessionConfig(id).canConfigure, false);
     assert.equal(f.service.getSessionConfig(id).configurationBlockReason, 'MEMORY_NEW_SESSION_REQUIRED');
     await assert.rejects(f.service.configureSession(id, { ...f.config, agentId: id }, { expectedVersion: 0 }), { code: 'MEMORY_NEW_SESSION_REQUIRED' });
     assert.equal(f.service.getSessionConfig(historical.id).enabled, false);
   }
-  const started = f.ctx.sessions.create('already-started', { meta: { cwd: f.workspaceRoot } });
+  const started = await createStoredSession(f.ctx, 'already-started', { meta: { cwd: f.workspaceRoot } });
   started.append('turn/start', { turn: 1 });
   assert.equal(f.service.getSessionConfig(started.id).configurationBlockReason, 'MEMORY_NEW_SESSION_REQUIRED');
   await assert.rejects(f.service.configureSession(started.id, { ...f.config, agentId: started.id }, { expectedVersion: 0 }), { code: 'MEMORY_NEW_SESSION_REQUIRED' });
-  const queued = f.ctx.sessions.create('message-before-turn', { meta: { cwd: f.workspaceRoot } });
+  const queued = await createStoredSession(f.ctx, 'message-before-turn', { meta: { cwd: f.workspaceRoot } });
   queued.append('agent/inbox/spliced', { target: 'next-turn', start: 0, inserted: [
     createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: 'queued user task' }] }),
   ] });
   assert.equal(f.service.getSessionConfig(queued.id).canConfigure, false, 'a queued message is not an untouched draft');
   await assert.rejects(f.service.configureSession(queued.id, { ...f.config, agentId: queued.id }, { expectedVersion: 0 }), { code: 'MEMORY_NEW_SESSION_REQUIRED' });
-  const emptyRoot = f.ctx.sessions.create('empty-fork-source', { meta: { cwd: f.workspaceRoot } });
-  const child = f.ctx.sessions.fork(emptyRoot, undefined, 'empty-real-fork');
+  const emptyRoot = await createStoredSession(f.ctx, 'empty-fork-source', { meta: { cwd: f.workspaceRoot } });
+  // The current native fork requires an actual boundary; setup facts contain no user turn.
+  const boundary = emptyRoot.append('permission/preset', { preset: 'workspace-write' });
+  const childData = await emptyRoot.readonlyView().fork('empty-real-fork', { at: boundary.seq });
+  const child = await publishStoredSession(f.ctx, childData);
   assert.equal(f.service.getSessionConfig(child.id).canConfigure, false, 'fork lineage is preserved even without turns');
 });
 
@@ -434,7 +439,7 @@ test('cold recovery refuses a previously projected source that the native log do
   external.close();
   await f.ctx.fiber.dispose();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
   await ctx.plugin(JsonlPersistence, { root: join(f.root, 'sessions'), compression: 'none' });
   await ctx.plugin(Sandbox); await ctx.plugin(Policy, { mode: 'workspace-write', workspaceRoot: f.workspaceRoot });
   await ctx.plugin(memoryPlugin, { path: join(f.root, 'memory.sqlite'), enabled: true });
@@ -495,7 +500,7 @@ test('restored native same-session config replays missing tail exactly and does 
   const last = appendAttempt(f.agent.session, 'unflushed-tail');
   await f.ctx.fiber.dispose();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
   await ctx.plugin(JsonlPersistence, { root: join(f.root, 'sessions'), compression: 'none' });
   await ctx.plugin(Sandbox); await ctx.plugin(Policy, { mode: 'workspace-write', workspaceRoot: f.workspaceRoot });
   await ctx.plugin(memoryPlugin, { path: join(f.root, 'memory.sqlite'), enabled: true });
@@ -535,7 +540,7 @@ test('native catalog implementation mismatch fails plugin initialization explici
   const f = await fixture(t);
   await f.ctx.fiber.dispose();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, SessionProjections, Prompt, Tools, Sandbox]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, SessionProjections, Prompt, Tools, Sandbox]) await ctx.plugin(plugin);
   await ctx.plugin(Policy, { mode: 'workspace-write', workspaceRoot: f.workspaceRoot });
   t.after(() => ctx.fiber.dispose());
   KNOWN_SESSION_EVENT_TYPES.add = () => { throw new Error('must not call unknown implementation'); };
@@ -557,7 +562,7 @@ test('real native persistence reopens required memory events without allowing un
   await f.ctx.sessions.flush(unknown);
   await f.ctx.fiber.dispose();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
   await ctx.plugin(JsonlPersistence, { root: join(f.root, 'sessions'), compression: 'none' });
   await ctx.plugin(Sandbox); await ctx.plugin(Policy, { mode: 'workspace-write', workspaceRoot: f.workspaceRoot });
   await ctx.plugin(memoryPlugin, { path: join(f.root, 'memory.sqlite'), enabled: true });
@@ -640,7 +645,7 @@ test('database write failure remains sticky across native normalization and prev
 test('second plugin instance cannot acquire the same live database or recover its active effects', async t => {
   const f = await fixture(t); await f.configure();
   const ctx = new Context();
-  for (const plugin of [Llm, Sessions, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
+  for (const plugin of [Llm, Sessions, SessionData, SessionProjections, Prompt, Tools]) await ctx.plugin(plugin);
   await ctx.plugin(Sandbox); await ctx.plugin(Policy, { mode: 'workspace-write', workspaceRoot: f.workspaceRoot });
   t.after(() => ctx.fiber.dispose());
   await assert.rejects(async () => { await ctx.plugin(memoryPlugin, { path: join(f.root, 'memory.sqlite'), enabled: true }); }, /already owned/);

@@ -11,6 +11,7 @@ export function configureDriver(callback) {
 
 export const LlmRuntime = Symbol("llm");
 export const SessionStore = Symbol("sessions");
+export const SessionData = Symbol("sessionData");
 export const SessionProjections = Symbol("sessionProjections");
 export const SystemPrompt = Symbol("systemPrompt");
 export const NativeToolRegistry = Symbol("native-tool-registry");
@@ -38,6 +39,10 @@ export const isReplacementSurfaceEvent = event => typeof event.surfaceOp === "ob
 export class Session {
   #log = [];
   static create(id) { return new Session(id); }
+  static fromData(data, options) {
+    if (options.mode !== "create") throw new Error("Source fixture expects fresh history data");
+    return new Session(data.header.id);
+  }
   constructor(id) { this.id = id; this.surface = { nodes: [] }; }
   eventAt(seq) { return this.#log[seq]; }
   snapshotEvents(fromSeq = 0, toSeqExclusive = this.#log.length) {
@@ -83,8 +88,8 @@ export class Context {
     this.plugins.push(plugin);
     if (plugin === LlmRuntime) {
       this.llm = { registerAdapter: (routes, adapter) => { this.adapter = adapter; } };
-    } else if (plugin === SessionStore) {
-      this.sessions = { create: id => Session.create(id) };
+    } else if (plugin === SessionData) {
+      this.sessionData = { create: async id => ({ header: { id }, close: async () => {} }) };
     } else if (plugin === SystemPrompt) {
       this.promptConfig = config;
       this.systemPrompt = {
