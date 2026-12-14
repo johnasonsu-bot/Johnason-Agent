@@ -10,6 +10,8 @@ const expectedPins = {
   '@linxin666/dsh-client-ui-preset-center': '0.4.18',
   '@linxin666/dsh-client-ui-skin-center': '0.4.18',
   '@linxin666/dsh-pet': '0.4.18',
+  '@deepseek-ai/schemastery': '3.19.0',
+  '@deepseek-ai/cosmokit': '1.9.0',
   marked: '18.2.0',
   ws: '8.23.0',
   'js-yaml': '4.3.2',
@@ -73,6 +75,8 @@ overrides:
   '@linxin666/dsh-client-ui-preset-center': '0.4.18'
   '@linxin666/dsh-client-ui-skin-center': '0.4.18'
   '@linxin666/dsh-pet': '0.4.18'
+  '@deepseek-ai/schemastery': '3.19.0'
+  '@deepseek-ai/cosmokit': '1.9.0'
   marked: '18.2.0'
   ws: '8.23.0'
   js-yaml: '4.3.2'
@@ -103,6 +107,11 @@ test('more specific community selectors cannot bypass an already present exact p
   for (const selector of [
     'foo>marked',
     'dshmarket>ws',
+    'dshmarket>@deepseek-ai/schemastery',
+    '@linxin666/dsh-task-board>@deepseek-ai/schemastery@^3.19.0',
+    '@deepseek-ai/schemastery>@deepseek-ai/cosmokit@^1.9.0',
+    '@deepseek-ai/schemastery@>=3.19.0',
+    '@deepseek-ai/cosmokit@^1.9.0',
     'dshmarket>js-yaml',
     'dsh-plugin-subscriptions>undici@^7',
     'marked@<19',

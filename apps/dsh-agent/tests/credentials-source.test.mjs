@@ -50,12 +50,12 @@ test('real upstream browser auth boots before Vault unlock without accessing enc
     BrowserAuth.create(f.root, f.provider, 30), BrowserAuth.create(f.root, f.provider, 30),
   ]);
   const request = authorize(first);
-  assert.equal(reloaded.isAuthenticated(request), true);
+  assert.ok(reloaded.authenticateBrowser(request));
   assert.equal(f.accesses(), 0);
   assert.deepEqual(f.ctx.updates, ['client-connection/browser-session']);
   const other = lockedProvider();
   const restarted = await BrowserAuth.create(other.root, other.provider, 30);
-  assert.equal(restarted.isAuthenticated(request), false);
+  assert.equal(restarted.authenticateBrowser(request), undefined);
 });
 
 test('browser bootstrap exception does not unlock model refs or system authorization grants', async () => {

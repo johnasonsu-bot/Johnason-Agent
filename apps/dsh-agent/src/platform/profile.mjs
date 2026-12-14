@@ -135,7 +135,10 @@ export async function prepareProfile(config, options = {}) {
   // New upstream pairing methods require a separate opt-in. Keep this policy
   // in the final local overlay so composed and emitted configurations agree.
   const overlay = [
-    ...(config.mode === 'web' ? [{ id: 'remote-connection', disabled: true }] : []),
+    ...(config.mode === 'web' ? [
+      { id: 'remote-connection', disabled: true },
+      { id: 'deepseek-chat-import', disabled: true },
+    ] : []),
     ...plugins.profileOverlay(platform),
   ];
   // Native headless now disables its ambient credential provider. Johnason must

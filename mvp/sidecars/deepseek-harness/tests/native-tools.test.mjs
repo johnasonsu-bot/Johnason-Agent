@@ -6,6 +6,7 @@ import { textStream, toolCallStream } from "./fixtures/messages-stream.mjs";
 import { Context } from "../../../../third_party/deepseek-harness/vendor/cordis/lib/index.js";
 import SystemPrompt from "../../../../third_party/deepseek-harness/packages/core/system-prompt/lib/index.js";
 import SessionProjections from "../../../../third_party/deepseek-harness/packages/session/session-projection/lib/index.js";
+import SessionData from "../../../../third_party/deepseek-harness/packages/session/session-data-persisted/lib/index.js";
 import { Session } from "../../../../third_party/deepseek-harness/packages/core/session-store/lib/index.js";
 import { SessionId, buildSessionHeader, checkSessionLog } from "../../../../third_party/deepseek-harness/packages/core/session/lib/index.js";
 import { ArraySessionData } from "../../../../third_party/deepseek-harness/packages/core/session-data/lib/index.js";
@@ -21,8 +22,9 @@ import {
 
 async function toolContext() {
   const ctx = new Context();
-  // SystemPrompt owns a durable admission projection in alpha2; register its
-  // dependency just as the production native Session composition does.
+  // Projection state is registered on sessionData; use the same in-memory
+  // service composition as the production native Session.
+  await ctx.plugin(SessionData);
   await ctx.plugin(SessionProjections);
   await ctx.plugin(SystemPrompt, {
     includeHarnessIdentity: false,

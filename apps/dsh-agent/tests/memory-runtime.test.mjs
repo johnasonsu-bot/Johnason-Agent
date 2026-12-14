@@ -105,7 +105,7 @@ async function fixture(t, options = {}) {
   else await ctx.plugin(NativeRegistry);
   await ctx.plugin(Agents);
   await ctx.plugin(JsonlPersistence, { root: join(root, 'sessions'), compression: 'none' });
-  await ctx.plugin(Loop, { agents: [] });
+  await ctx.plugin(Loop);
   await ctx.plugin(Sandbox);
   await ctx.plugin(Policy, { mode: options.nativeMode ?? 'workspace-write', workspaceRoot });
   options.seedDatabase?.(join(root, 'memory.sqlite'), workspaceRoot);
@@ -215,7 +215,7 @@ test('persisted required session reopens with a confined catalog before its firs
   for (const plugin of [Llm, Sessions, SessionData, Prompt, Tools, NativeRegistry, Agents]) await ctx.plugin(plugin);
   await ctx.plugin(SessionProjections);
   await ctx.plugin(JsonlPersistence, { root: join(f.root, 'sessions'), compression: 'none' });
-  await ctx.plugin(Loop, { agents: [] });
+  await ctx.plugin(Loop);
   await ctx.plugin(Sandbox); await ctx.plugin(Policy, { mode: 'workspace-write', workspaceRoot: f.workspaceRoot });
   await ctx.plugin(memoryPlugin, { path: join(f.root, 'memory.sqlite'), enabled: true });
   t.after(() => ctx.fiber.dispose());
@@ -482,8 +482,10 @@ test('exclusive cold startup marks stranded execution unknown; live reads never 
 
 test('interrupted native sandbox result remains unknown on repeated call and yields a sourced failure candidate', async t => {
   const f = await fixture(t);
-  await f.service.configureSession(f.agent.id, { ...f.config, sandbox: { ...f.config.sandbox, timeoutMs: 150 } }, { expectedVersion: 0 });
-  const argv = [process.execPath, '-e', 'const fs=require("node:fs");fs.appendFileSync("attempts","x");setInterval(()=>{},1000)'];
+  await f.configure();
+  // Interrupt after the actual effect, independent of interpreter startup time.
+  // The runner's timeout handling has its own task-sandbox integration coverage.
+  const argv = [process.execPath, '-e', 'const fs=require("node:fs");fs.appendFileSync("attempts","x");process.kill(process.pid,"SIGKILL")'];
   const first = await f.execute('memory_sandbox_run', { argv }, 'unknown-call');
   assert.equal(first.value.state, 'UNKNOWN');
   const repeated = await f.execute('memory_sandbox_run', { argv }, 'unknown-call');

@@ -9,6 +9,8 @@ export const COMMUNITY_DEPENDENCY_PINS = Object.freeze({
   '@linxin666/dsh-client-ui-preset-center': '0.4.18',
   '@linxin666/dsh-client-ui-skin-center': '0.4.18',
   '@linxin666/dsh-pet': '0.4.18',
+  '@deepseek-ai/schemastery': '3.19.0',
+  '@deepseek-ai/cosmokit': '1.9.0',
   marked: '18.2.0',
   ws: '8.23.0',
   'js-yaml': '4.3.2',

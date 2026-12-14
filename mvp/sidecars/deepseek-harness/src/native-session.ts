@@ -343,7 +343,7 @@ export async function runDeepSeekHarnessSession({
       registerPlatformTools(ctx, { toolManifest, runIdentity, executeTool });
     }
     await ctx.plugin(AgentRegistry);
-    await ctx.plugin(AgentLoop, { agents: [] });
+    await ctx.plugin(AgentLoop);
     registerOrderedInput(ctx, materialized);
     ctx.llm.registerAdapter([route], adapter(provider, credential));
     ctx.on("session/event", (_session, event) => {
@@ -359,7 +359,7 @@ export async function runDeepSeekHarnessSession({
         content += frame.chunk.text;
       }
     });
-    const published = await ctx.agentLoop.createAgent(ctx, {
+    const published = await ctx.agents.create({
       sessionId: SessionId(sessionId),
       seed: await historySeed(history, route, provider.model, sessionId),
       signal,

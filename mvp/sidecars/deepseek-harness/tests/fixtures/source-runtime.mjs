@@ -97,8 +97,8 @@ export class Context {
         context: item => this.contextItems.push(item),
       };
     } else if (plugin === AgentLoop) {
-      this.agentLoop = {
-        createAgent: async (owner, options) => {
+      this.agents = {
+        create: async options => {
           this.createOptions = options;
           const session = Session.create(options.sessionId);
           for (const { type, data, surfaceOp, sourceEventSeqs } of options.seed) {

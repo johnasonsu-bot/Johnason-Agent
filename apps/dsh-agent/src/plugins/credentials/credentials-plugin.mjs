@@ -3,6 +3,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { VaultStore } from './vault-store.mjs';
 import { installVaultUi } from './vault-ui.mjs';
 import { BROWSER_SESSION_RECORD_KEY, browserSessionRecord } from './browser-session-record.mjs';
+import { isBrowserLoginRecordKey, browserLoginRecords } from './browser-login-record.mjs';
 
 import { CredentialProvider, credentialRef, parseCredentialKey, rootContext, Service, LlmError } from '../../platform/credential-api.mjs';
 
@@ -32,7 +33,7 @@ function validateRecord(record) {
   }
 }
 
-/** Encrypted credentials with one process-local signing record for native browser startup. */
+/** Encrypted credentials with process-local signing and revocation metadata for native browser startup. */
 export default class VaultCredentials extends CredentialProvider {
   constructor(ctx, config) {
     super(ctx);
@@ -40,6 +41,7 @@ export default class VaultCredentials extends CredentialProvider {
     this.config = config;
     this.vault = new VaultStore(config.path);
     this.browserSession = config.mode === 'web' ? browserSessionRecord(rootContext(ctx)) : undefined;
+    this.browserLogins = config.mode === 'web' ? browserLoginRecords(rootContext(ctx)) : undefined;
   }
 
   async* [Service.init]() {
@@ -100,6 +102,7 @@ export default class VaultCredentials extends CredentialProvider {
   async readRecord(key) {
     parseCredentialKey(key);
     if (key === BROWSER_SESSION_RECORD_KEY && this.browserSession) return this.browserSession.read();
+    if (isBrowserLoginRecordKey(key) && this.browserLogins) return this.browserLogins.read(key);
     const record = (await this.vault.read()).records[key];
     if (record !== undefined) validateRecord(record);
     return record;
@@ -108,6 +111,10 @@ export default class VaultCredentials extends CredentialProvider {
     parseCredentialKey(key);
     if (key === BROWSER_SESSION_RECORD_KEY && this.browserSession) {
       const record = await this.browserSession.read();
+      return { configured: record !== undefined, ...record && { kind: record.kind }, writable: true };
+    }
+    if (isBrowserLoginRecordKey(key) && this.browserLogins) {
+      const record = await this.browserLogins.read(key);
       return { configured: record !== undefined, ...record && { kind: record.kind }, writable: true };
     }
     if ((await this.vault.status()).locked) return { configured: false, writable: false };
@@ -124,6 +131,11 @@ export default class VaultCredentials extends CredentialProvider {
     parseCredentialKey(key);
     if (key === BROWSER_SESSION_RECORD_KEY && this.browserSession) {
       const result = await this.browserSession.modify(mutate);
+      if (result.changed) this.notifyRecordUpdated(key);
+      return result.record;
+    }
+    if (isBrowserLoginRecordKey(key) && this.browserLogins) {
+      const result = await this.browserLogins.modify(key, mutate);
       if (result.changed) this.notifyRecordUpdated(key);
       return result.record;
     }
@@ -147,6 +159,10 @@ export default class VaultCredentials extends CredentialProvider {
     parseCredentialKey(key);
     if (key === BROWSER_SESSION_RECORD_KEY && this.browserSession) {
       if (await this.browserSession.clear()) this.notifyRecordUpdated(key);
+      return;
+    }
+    if (isBrowserLoginRecordKey(key) && this.browserLogins) {
+      if (await this.browserLogins.clear(key)) this.notifyRecordUpdated(key);
       return;
     }
     let changed = false;

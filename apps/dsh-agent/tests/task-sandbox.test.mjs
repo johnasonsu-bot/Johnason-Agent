@@ -126,13 +126,26 @@ test('filesystem canonicalization preserves symlink-dotdot identity and UTF-8 by
 test('cancel kills same-group descendants even after parent closes its output', async t => {
   const f = await fixture(t);
   const controller = new AbortController();
-  const descendantScript = 'process.on("SIGTERM",()=>{});setInterval(()=>{},1000)';
-  const script = `const {spawn}=require("node:child_process");const child=spawn(process.execPath,["-e",${JSON.stringify(descendantScript)}],{stdio:"ignore"});require("node:fs").writeFileSync("descendant",String(child.pid));setInterval(()=>{},1000)`;
+  const descendantScript = 'process.on("SIGTERM",()=>{});require("node:fs").writeFileSync("descendant",String(process.pid));setInterval(()=>{},1000)';
+  const script = `const {spawn}=require("node:child_process");spawn(process.execPath,["-e",${JSON.stringify(descendantScript)}],{stdio:"ignore"});setInterval(()=>{},1000)`;
   const pending = runSandboxTask({ ...f, argv: [process.execPath, '-e', script], signal: controller.signal });
-  setTimeout(() => controller.abort(), 150);
-  const outcome = await pending;
+  const marker = join(f.workspaceRoot, 'descendant');
+  let completed = false, outcome;
+  void pending.then(() => { completed = true; }, () => { completed = true; });
+  try {
+    // Exercise a live SIGTERM-resistant descendant, independent of process
+    // startup latency while the complete native suite is running in parallel.
+    const deadline = Date.now() + 10000;
+    while (!existsSync(marker) && !completed && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal(existsSync(marker), true, 'Native descendant must be ready before cancellation');
+  } finally {
+    controller.abort();
+    outcome = await pending;
+  }
   assert.equal(outcome.cancelled, true, outcome.stderr);
-  const pid = Number(readFileSync(join(f.workspaceRoot, 'descendant'), 'utf8'));
+  const pid = Number(readFileSync(marker, 'utf8'));
   await new Promise(resolve => setTimeout(resolve, 250));
   let alive = true;
   try { process.kill(pid, 0); } catch (error) { if (error.code === 'ESRCH') alive = false; else throw error; }
