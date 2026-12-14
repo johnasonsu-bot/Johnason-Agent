@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareProfile } from './platform/profile.mjs';
 import { loadLaunchPlatform } from './platform/launch-platform.mjs';
 import { createPluginPlan } from './plugins/index.mjs';
+import { startBrowserEntry } from './platform/browser-entry.mjs';
 
 /** Composition root: platform owns upstream compatibility; plugins own local lifecycle. */
 export async function runNative(config, dependencies = {}) {
@@ -27,7 +28,14 @@ export async function runNative(config, dependencies = {}) {
     const { ctx } = await platform.runProfile({ ...prepared, environment });
     // Root ownership survives plugin reload; disposal never belongs to a transient plugin.
     if (ctx.get('loader') === undefined) await plugins.dispose();
-    else ctx.effect(() => () => plugins.dispose());
+    else {
+      ctx.effect(() => () => plugins.dispose());
+      try {
+        await (dependencies.startBrowserEntry ?? startBrowserEntry)(ctx, config);
+      } catch {
+        console.error('Secure browser re-open is unavailable for this host; the initial native browser entry is unchanged.');
+      }
+    }
     return 0;
   } catch (error) {
     await plugins.dispose();

@@ -111,7 +111,7 @@
 
 `activate --apply` 在验证前保存 state、桌面入口和验收/overlay 的原字节快照。完成验证后取得激活锁，在锁内复核快照与 profile 迁移基线，备份前、发布前和每次原子替换前再次比较；若其他操作已修改入口则停止，保留对方编辑。随后在 state 同级的独立 `activation-*` 目录保存旧 `current.json`、桌面命令及回执，再原子写入。发布文件失败时只恢复仍属于本次写入的入口，不覆盖后来的外部编辑，并记录恢复结果；这不代表运行失败会自动回滚服务。失败产物和锁目录保留，不删除文件。新记录增加 `activation`，含 `status: "active"`、时间、备份位置，以及验收文件和 overlay 的 SHA256；后续检查拒绝这两份文件被悄悄替换。
 
-`active` 表示桌面入口已发布，不等于服务已成功启动。启动时打印确切版本、仓库、SHA、profile 和工作区，再检查端口。已监听进程必须是同一 Node、同一仓库的 `native-runner.mjs`，且 profile、工作区、官方目录、Ollama 选择、端口和 overlay 相符。Web 参数顺序不影响比较，允许原服务带 `--no-open`；未知参数或重复参数拒绝。匹配时只打开 localhost 地址复用浏览器 Cookie；不匹配时拒绝，绝不 kill 进程。
+`active` 表示桌面入口已发布，不等于服务已成功启动。启动时打印确切版本、仓库、SHA、profile 和工作区，再检查端口。已监听进程必须是同一 Node、同一仓库的 `native-runner.mjs`，且 profile、工作区、官方目录、Ollama 选择、端口和 overlay 相符。Web 参数顺序不影响比较，允许原服务带 `--no-open`；未知参数或重复参数拒绝。匹配时通过当前用户专属的本地 Unix socket 请求该宿主重新打开官方授权入口，浏览器无需已有 Cookie；入口和 Token 只在宿主进程内传递给系统浏览器，不返回给桌面客户端或写入日志。不匹配时拒绝，绝不 kill 进程。旧版本没有重开控制端点时明确报错，不退回裸网址并假报成功。
 
 空闲端口调用记录中的 CLI：`web --data-dir ... --workspace ... --local-ollama --port ... --patch ...`，由原生 Web 服务完成首次浏览器授权打开。所有参数使用参数数组，无 shell 拼接；运行输出只在内存逐行脱敏后显示。包含 Authorization、Token、密码、密钥或 Cookie 字段的整行被隐藏，避免空格、Bearer 或 JSON 形式泄漏字段后半部分；不写原始日志或认证 URL。
 

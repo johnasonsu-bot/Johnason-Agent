@@ -136,3 +136,14 @@ test('built command loading follows the installed CLI dispatcher without executi
   await writeFile(join(lib, 'bin-entry.js'), 'import("./plugin-command.js"); import("./plugin-second.js");');
   await assert.rejects(api.loadBuiltCommand(root, 'plugin'), /build entry is unavailable/);
 });
+
+test('web browser entry is attached to the returned native root after successful composition', async()=>{
+ const f=fixture('web'),effects=[];
+ const ctx={get:name=>name==='loader'?{}:undefined,effect:callback=>effects.push(callback())};
+ f.dependencies.platform.runProfile=async()=>({ctx});
+ f.dependencies.startBrowserEntry=async(root,config)=>{assert.equal(root,ctx);assert.equal(config,f.config);f.calls.push('browser-entry');root.effect(()=>()=>f.calls.push('entry-disposed'));};
+ await runner.runNative(f.config,f.dependencies);
+ assert.deepEqual(f.calls,['prepare','environment','browser-entry']);
+ for(const dispose of effects.reverse())await dispose();
+ assert.deepEqual(f.calls,['prepare','environment','browser-entry','entry-disposed','dispose']);
+});

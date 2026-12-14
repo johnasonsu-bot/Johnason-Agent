@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { createHash, randomUUID } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
+import { requestBrowserEntry } from '../apps/dsh-agent/src/platform/browser-entry.mjs';
 
 const RELEASE = 'johnason.desktop-release.v1';
 const VERIFICATION = 'johnason.desktop-verification.v1';
@@ -320,13 +321,13 @@ export function redactLine(line) {
     try { const url = new URL(value); return url.search || url.hash ? `${url.origin}/[authentication URL hidden]` : value; } catch { return '[URL hidden]'; }
   }).replace(/((?:token|password|secret|authorization)["']?\s*[:=]\s*)[^\s,;]+/gi, '$1[redacted]');
 }
-async function launchRelease(spec, { run = execute } = {}) {
-  const check = validateRelease(spec, { run });
+export async function launchRelease(spec, { run = execute, validate = validateRelease, reopen = requestBrowserEntry } = {}) {
+  const check = validate(spec, { run });
   process.stdout.write(`DSH ${check.version}\nRepository: ${spec.repositoryRoot}\nHEAD: ${spec.repositoryHead}\nOfficial: ${spec.officialRevision}\nProfile: ${spec.profile}\nWorkspace: ${spec.workspace}\n`);
   const occupied = inspectPort(spec, { run });
   if (occupied.status === 'matching') {
-    command(run, '/usr/bin/open', [`http://127.0.0.1:${spec.port}/`], {}, 'Browser open');
-    process.stdout.write(`Reusing verified DSH process ${occupied.pid}; existing browser cookie retained.\n`);
+    await reopen({ dataRoot: spec.profile, pid: occupied.pid });
+    process.stdout.write(`Reusing verified DSH process ${occupied.pid}; a native authorized browser entry was opened.\n`);
     return 0;
   }
   const child = spawn(spec.node, launchArguments(spec), { cwd: spec.workspace, env: environment(spec), stdio: ['ignore', 'pipe', 'pipe'] });

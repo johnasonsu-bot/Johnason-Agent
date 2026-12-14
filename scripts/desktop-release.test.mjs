@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { zstdCompressSync, constants as zlibConstants } from 'node:zlib';
 
 assert.ok(existsSync(new URL('./desktop-release.mjs', import.meta.url)), 'Desktop release implementation is required');
-const { validateRelease, activateRelease, launchArguments, inspectPort, redactLine, parseArgs } = await import('./desktop-release.mjs');
+const { validateRelease, activateRelease, launchArguments, inspectPort, redactLine, parseArgs, launchRelease } = await import('./desktop-release.mjs');
 const json = (file, value) => { mkdirSync(join(file, '..'), { recursive: true }); writeFileSync(file, JSON.stringify(value)); };
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { ...options, encoding: 'utf8' });
@@ -258,4 +258,22 @@ test('profile local bundle dependencies must resolve to the activated repository
   const manifest = JSON.parse(readFileSync(file));
   manifest.dependencies['@johnason/dsh-memory-ui'] = 'file:/old-rc5/apps/dsh-agent/browser/'; json(file, manifest);
   assert.throws(() => validateRelease(f.spec), /bundle|dependency|repository/i);
+});
+
+// The running-process path must authorize a fresh browser, not merely navigate
+// to the unauthenticated root. Keep this independent from booting another host.
+test('a matching running desktop release requests a native authorized browser entry', async () => {
+  const f = { repo:'/isolated/repo',spec:{repositoryRoot:'/isolated/repo',node:process.execPath,profile:'/isolated/profile',workspace:'/isolated/workspace',port:39381,localOllama:true,overlay:'/isolated/profile/patch.json'} }; const reopened = [], bareUrls = [];
+  const config = { mode: 'web', upstreamRoot: join(f.repo, 'third_party/deepseek-harness'), dataRoot: f.spec.profile, workspace: f.spec.workspace, localOllama: true, args: ['web','--port',String(f.spec.port),'--patch',f.spec.overlay] };
+  const runner = (command, args, options) => {
+    if (command === '/usr/sbin/lsof') return { status:0,stdout:'p123\n',stderr:'' };
+    if (command === '/bin/ps') return { status:0,stdout:`${f.spec.node} ${join(f.repo,'apps/dsh-agent/src/native-runner.mjs')} ${JSON.stringify(config)}\n`,stderr:'' };
+    if (command === '/usr/bin/open') { bareUrls.push(args); return { status:0,stdout:'',stderr:'' }; }
+    return run(command,args,options);
+  };
+  const result = await launchRelease(f.spec,{ run:runner, validate:()=>({version:'test'}), reopen:async value => reopened.push(value) });
+  assert.equal(result,0);
+  assert.equal(reopened.length,1,'Reopen must request native authorization for a fresh browser');
+  assert.deepEqual(reopened[0],{ dataRoot:f.spec.profile,pid:123 });
+  assert.deepEqual(bareUrls,[],'No bare URL fallback may report success');
 });
