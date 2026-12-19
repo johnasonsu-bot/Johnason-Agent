@@ -23,5 +23,8 @@
   },
   "engines": {
     "node": ">=24.9.0"
+  },
+  "dependencies": {
+    "pnpm-legacy": "npm:pnpm@10.28.2"
   }
 }

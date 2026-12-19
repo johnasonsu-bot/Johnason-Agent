@@ -2,6 +2,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { nativeRequire, nativeUrl } from './runtime.mjs';
+import { profilePackageManager } from './profile-pnpm.mjs';
 
 /** Resolve the pinned CLI's lazy built entry without running its dotenv/bin path. */
 export async function loadBuiltCommand(upstreamRoot, command) {
@@ -27,13 +28,15 @@ export async function loadLaunchPlatform(upstreamRoot) {
     version: manifest.version,
     parseArgs: args => parseDshArgs(args, manifest.version),
     async runPlugin(profile, args) {
-      return (await loadBuiltCommand(upstreamRoot, 'plugin')).runPlugin(profile, args);
+      return (await loadBuiltCommand(upstreamRoot, 'plugin')).runPlugin(profile, args, profilePackageManager());
     },
     async runDumpConfig(profile, defaultOnly, patches) {
       return (await loadBuiltCommand(upstreamRoot, 'dump-config')).runDumpConfig(profile, defaultOnly, patches);
     },
     async runProfile(options) {
-      return (await import(nativeUrl('apps/cli/lib/profile-boot.js', upstreamRoot))).runProfile(options);
+      return (await import(nativeUrl('apps/cli/lib/profile-boot.js', upstreamRoot))).runProfile({
+        packageManager: profilePackageManager(), ...options,
+      });
     },
     async environment(values) {
       const { createLaunchEnvironmentSnapshot } = await import(require.resolve('@deepseek-ai/dsh-launch-environment'));
