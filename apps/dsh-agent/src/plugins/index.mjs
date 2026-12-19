@@ -22,6 +22,17 @@ export function createPluginPlan(config) {
   clientBundles.push({ name: '@johnason/dsh-local-models', sourceRoot: new URL('../../local-model-browser/', import.meta.url),
     bundlePatches: [{ id: 'local-models', config: { implementation: entry('./local-models/plugin.mjs') } }],
     files: ['package.json', 'index.mjs', 'client.js', 'cordis.patch.yml'] });
+  // Installing the Pilot is explicit. Its two tools only exchange fixed test
+  // proposals/receipts; native user confirmation remains outside the model.
+  if (config.desktopPilot === true) {
+    clientBundles.push({ name: '@johnason/dsh-desktop-pilot',
+      sourceRoot: new URL('../../../dsh-desktop-pilot/', import.meta.url),
+      bundlePatches: [{ id: 'desktop-pilot', config: {
+        enabled: true, root: config.desktopPilotMailbox ?? join(config.dataRoot, 'desktop-pilot-mailbox'),
+      } }],
+      files: ['package.json', 'index.mjs', 'desktop-pilot-plugin.mjs', 'mailbox.mjs', 'contracts.mjs', 'cordis.patch.yml'],
+    });
+  }
   return {
     contractVersion: 1, credential, clientBundles, providers,
     profileOverlay({ authorizationEntry }) {
@@ -39,6 +50,9 @@ export function createPluginPlan(config) {
       if (config.mode === 'web') {
         overlay.push({ id: 'memory-ui', config: { providers: providers.map(({ id, label, type }) => ({ id, label, type })) } });
       }
+      // A previously installed profile must not retain action tools after a
+      // later ordinary launch. The flag is required on every Pilot launch.
+      if (config.desktopPilot !== true) overlay.push({ id: 'desktop-pilot', disabled: true, config: { enabled: false } });
       return overlay;
     },
     async prepare() {

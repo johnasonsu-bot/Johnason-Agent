@@ -1,0 +1,14 @@
+{
+  "name": "@johnason/dsh-desktop-pilot",
+  "version": "0.2.0",
+  "description": "Opt-in native confirmation pilot for the fixed DSH fixture",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "exports": { ".": "./index.mjs", "./package.json": "./package.json" },
+  "files": ["index.mjs", "desktop-pilot-plugin.mjs", "contracts.mjs", "mailbox.mjs", "cordis.patch.yml"],
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "peerDependencies": { "@deepseek-ai/schemastery": "^3.19.0" },
+  "scripts": { "test": "node --test Bridge.test.mjs" },
+  "engines": { "node": ">=24.9.0" }
+}

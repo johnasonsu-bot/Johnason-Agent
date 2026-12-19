@@ -1,0 +1,5 @@
+- insert:
+    - id: desktop-pilot
+      name: '@johnason/dsh-desktop-pilot'
+      config:
+        enabled: false

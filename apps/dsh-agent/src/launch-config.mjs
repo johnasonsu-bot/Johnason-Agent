@@ -63,6 +63,9 @@ export function resolveLaunch(argv, { homeDir, repoRoot, env, nodeVersion }) {
   let port
   let noOpen = false
   let localOllama = false
+  let desktopPilot = false
+  let desktopPilotMailbox
+  let explicitDataRoot = false
   const passthrough = []
 
   for (let index = 1; index < argv.length; index += 1) {
@@ -70,10 +73,22 @@ export function resolveLaunch(argv, { homeDir, repoRoot, env, nodeVersion }) {
     if (token === '--') {
       passthrough.push(...argv.slice(index))
       break
+    } else if (mode === 'headless' && ['--profile', '--patch', '--from-default-profile'].includes(token)) {
+      passthrough.push(token, takeValue(argv, index, token))
+      index += 1
+    } else if (mode === 'headless' && (/^--(?:profile|patch|from-default-profile)=/.test(token) || ['--dump-config', '--dump-default-config'].includes(token))) {
+      passthrough.push(token)
     } else if (token === '--local-ollama') {
       localOllama = true
+    } else if (token === '--desktop-pilot') {
+      desktopPilot = true
+    } else if (token === '--pilot-mailbox') {
+      desktopPilotMailbox = takeValue(argv, index, token)
+      if (!isAbsolute(desktopPilotMailbox)) throw new Error('--pilot-mailbox requires an absolute private path')
+      index += 1
     } else if (token === '--data-dir') {
       dataRoot = resolve(takeValue(argv, index, token))
+      explicitDataRoot = true
       index += 1
     } else if (token === '--core') {
       corePath = takeValue(argv, index, token)
@@ -105,10 +120,22 @@ export function resolveLaunch(argv, { homeDir, repoRoot, env, nodeVersion }) {
     } else if (token.startsWith('--') && mode !== 'plugin' && mode !== 'headless') {
       throw new Error(`Unknown option: ${token}`)
     } else {
+      if (mode === 'headless') {
+        // The first native app argument begins the task. Text inside that task
+        // must never become a launcher capability switch.
+        passthrough.push(...argv.slice(index))
+        break
+      }
       passthrough.push(token)
     }
   }
 
+  if (desktopPilotMailbox && !desktopPilot) throw new Error('--pilot-mailbox requires --desktop-pilot')
+  if (desktopPilot) {
+    if (!['web', 'headless'].includes(mode)) throw new Error('--desktop-pilot is only valid in web or headless mode')
+    if (!explicitDataRoot) throw new Error('--desktop-pilot requires an explicit --data-dir')
+    desktopPilotMailbox ??= join(dataRoot, 'desktop-pilot-mailbox')
+  }
   if ((mode === 'headless' || mode === 'plugin') && !workspace) {
     throw new Error(`${mode} mode requires an explicit --workspace`)
   }
@@ -144,6 +171,7 @@ export function resolveLaunch(argv, { homeDir, repoRoot, env, nodeVersion }) {
   return {
     mode,
     ...(localOllama ? { localOllama: true } : {}),
+    ...(desktopPilot ? { desktopPilot: true, desktopPilotMailbox } : {}),
     dataRoot,
     workspace,
     corePath,
