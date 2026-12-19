@@ -1,0 +1,43 @@
+name: DSH Pilot macOS candidate
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/dsh-pilot.yml'
+      - 'apps/dsh-agent/**'
+      - 'apps/dsh-desktop-pilot/**'
+      - 'mvp/src/workbench/runtime/deepseek_harness/platform-release.json'
+      - 'third_party/deepseek-harness'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.3'
+      - name: Build pinned DSH and install locked adapter dependencies
+        run: |
+          git submodule update --init -- third_party/deepseek-harness
+          npm ci --prefix apps/dsh-agent --ignore-scripts --no-audit --no-fund
+          node apps/dsh-agent/scripts/check-platform.mjs
+          node apps/dsh-agent/scripts/build.mjs
+      - name: Verify CLI, Web, native gate and synthetic tool receipts
+        run: bash apps/dsh-agent/scripts/verify-pilot.sh "$RUNNER_TEMP/pilot-check"
+      - name: Retain the tested candidate for manual review
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-pilot-macos-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/pilot-check/DSH-Desktop-Pilot.zip
+            ${{ runner.temp }}/pilot-check/DSH-Desktop-Pilot.zip.sha256
+          if-no-files-found: error
+          retention-days: 7
