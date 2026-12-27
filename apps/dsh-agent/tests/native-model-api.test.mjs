@@ -85,7 +85,7 @@ test('model API plugin saves local and cloud connections without overwriting exi
   await page.getByRole('button', { name: '插件', exact: true }).click();
   const card = page.locator('[data-plugin-package="@johnason/dsh-model-api"]');
   await card.waitFor();
-  await card.getByRole('button', { name: /^查看 / }).click();
+  await card.click();
   const panel = page.locator('[data-johnason-model-api]');
   await panel.waitFor();
   await panel.getByLabel('连接 ID', { exact: true }).fill('local-test');

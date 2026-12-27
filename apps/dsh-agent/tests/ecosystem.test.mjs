@@ -27,7 +27,7 @@ test('model names are validated and deduplicated before becoming config', () => 
 test('installation pins community versions, stages secure subscriptions and uses isolated data', () => {
   const plan = ecosystemPlan({ repoRoot: '/work/repo', dataRoot: '/private/new-profile', workspace: '/work/repo' });
   assert.ok(plan.commands.some(args => args.includes('@linxin666/dsh-web-all@0.4.15')));
-  assert.ok(plan.commands.some(args => args.includes('dshmarket@1.73.11')));
+  assert.doesNotMatch(JSON.stringify(plan), /dshmarket/);
   assert.ok(plan.commands.some(args => args.some(value => value === 'file:/private/new-profile/packages/subscriptions-unbuilt')));
   assert.ok(plan.commands.some(args => args[0].endsWith('/stage-runtime.mjs')));
   assert.ok(plan.commands.every(args => !args.some(value => value.startsWith('link:'))));

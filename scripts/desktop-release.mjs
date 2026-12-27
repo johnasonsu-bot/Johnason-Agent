@@ -102,7 +102,16 @@ function continuity(spec, report, run) {
   inProfile(spec.profile, c.workspaceIndex);
   const registry = readJson(c.workspaceIndex), ids = registry.global?.workspaceIds, table = registry.tables?.workspaces;
   requireValue(Array.isArray(ids) && ids.length > 0 && table && typeof table === 'object', 'Target profile workspace registry is empty');
-  const records = ids.map(id => table[id]);
+  const records = ids.map(id => {
+    const record = table[id];
+    if (!record || !Object.hasOwn(record, 'defaultEnvironmentId')) return record;
+    const key = record.defaultEnvironmentId;
+    const environments = registry.tables.environments;
+    requireValue(typeof key === 'string' && key && environments && Object.hasOwn(environments, key), 'Missing workspace environment');
+    const main = environments[key]?.resources?.[0];
+    requireValue(main?.kind === 'dir' && (!Object.hasOwn(record, 'path') || record.path === main.path), 'Invalid workspace directory');
+    return { ...record, path: main.path };
+  });
   requireValue(records.every(record => record && typeof record.path === 'string' && Array.isArray(record.sessionIds)), 'Invalid workspace registry');
   const paths = new Set(records.map(record => record.path));
   for (const path of [...c.sourceWorkspacePaths, spec.workspace]) {

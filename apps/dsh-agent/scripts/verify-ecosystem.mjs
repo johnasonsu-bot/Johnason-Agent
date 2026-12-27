@@ -34,7 +34,7 @@ assert.notEqual(dataRoot, workspace, 'Use distinct test profile and workspace di
 assert.equal(JSON.parse(await readFile(join(dataRoot, 'johnason-ecosystem.json'), 'utf8')).schema, 'johnason.ecosystem.v1');
 const patch = join(dataRoot, 'johnason-ecosystem.patch.json');
 const overlay = JSON.parse(await readFile(patch, 'utf8'));
-const disabled = ['remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-agents', 'web-ui-market',
+const disabled = ['ui-cua', 'cua-runtime', 'remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-agents', 'web-ui-market',
   'deepseek-account', 'account-controller', 'ui-account-notifications', 'ui-settings-account'];
 for (const id of disabled) assert.equal(overlay.find(row => row.id === id)?.disabled, true, `${id} must remain disabled`);
 assert.deepEqual(overlay.find(row => row.id === 'llm-subscriptions')?.config.providers, ['codex']);
@@ -111,6 +111,7 @@ try {
   });
   await page.goto(origin);
   const continueButton = page.getByRole('button', { name: '继续', exact: true });
+  await page.getByRole('button', { name: '插件', exact: true }).waitFor();
   if (await continueButton.isVisible()) await continueButton.click();
   await page.getByRole('button', { name: '插件', exact: true }).waitFor();
   await page.screenshot({ path: join(evidence, 'home.png'), fullPage: true });
@@ -124,11 +125,11 @@ try {
   await page.getByRole('button', { name: 'Web 扩展', exact: true }).click();
   await page.getByRole('tab', { name: '皮肤', exact: true }).waitFor();
   await page.screenshot({ path: join(evidence, 'web-extension.png'), fullPage: true });
-  await page.getByRole('button', { name: '插件市场', exact: true }).click();
-  await page.getByText('发现社区为 DeepSeek Harness 开发的插件', { exact: true }).waitFor();
-  await page.getByRole('button', { name: /^已安装/ }).click();
-  await page.getByText('@linxin666/dsh-web-all', { exact: true }).waitFor();
-  await page.getByText('dsh-plugin-subscriptions', { exact: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: '插件', exact: true }).click();
+  await page.getByRole('tab', { name: '发现', exact: true }).click();
+  await page.getByRole('button', { name: /添加索引源/ }).first().waitFor();
+  assert.equal(await page.getByRole('button', { name: '插件市场', exact: true }).count(), 0);
   await page.screenshot({ path: join(evidence, 'market.png'), fullPage: true });
   assert.deepEqual(failedLocalRequests, [], 'No failed local requests before reload');
   stage = 'reload';

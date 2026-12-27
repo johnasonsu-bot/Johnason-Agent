@@ -277,3 +277,17 @@ test('a matching running desktop release requests a native authorized browser en
   assert.deepEqual(reopened[0],{ dataRoot:f.spec.profile,pid:123 });
   assert.deepEqual(bareUrls,[],'No bare URL fallback may report success');
 });
+
+test('desktop validates rc.1 workspace environment identity and primary directory', () => {
+  const f = fixture();
+  const registry = JSON.parse(readFileSync(f.workspaceIndex));
+  const row = registry.tables.workspaces['ws-1'];
+  registry.tables.environments = { env: { resources: [{ kind: 'dir', path: row.path }] } };
+  delete row.path;
+  row.defaultEnvironmentId = 'env';
+  json(f.workspaceIndex, registry);
+  assert.equal(validateRelease(f.spec).status, 'passed');
+  row.defaultEnvironmentId = 'missing';
+  json(f.workspaceIndex, registry);
+  assert.throws(() => validateRelease(f.spec), /Missing workspace environment/);
+});

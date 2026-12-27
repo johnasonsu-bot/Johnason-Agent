@@ -178,3 +178,20 @@ test('native package links cannot make generated bundle patches write through to
   assert.equal(await readFile(join(source, 'cordis.patch.yml'), 'utf8'), pristine);
   assert.deepEqual(JSON.parse(await readFile(join(generated, 'cordis.patch.yml'), 'utf8')), patch, 'restarts cannot accumulate generated patches');
 });
+
+test('fresh Web mounts native Discover once and respects removal on next launch', async () => {
+  const dataRoot = await mkdtemp(join(tmpdir(), 'native-market-'));
+  const upstreamRoot = fileURLToPath(new URL('../../../third_party/deepseek-harness', import.meta.url));
+  const config = {dataRoot, upstreamRoot, mode:'web', args:['web']};
+  const path = join(dataRoot, 'profiles/web/package.json');
+  const name = '@deepseek-ai/dsh-experimental-plugin-market-bundle';
+  for (let index=0; index<2; index++) {
+    const {rows} = await prepareProfile(config);
+    for (const id of ['plugin-market','ui-plugin-market']) assert.equal(rows.filter(row=>row.id===id).length,1);
+  }
+  const manifest = JSON.parse(await readFile(path,'utf8'));
+  assert.ok(!manifest.dependencies?.dshmarket);
+  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(x=>x!==name);
+  await writeFile(path,JSON.stringify(manifest));
+  assert.ok(!(await prepareProfile(config)).rows.some(row=>row.id==='ui-plugin-market'));
+});

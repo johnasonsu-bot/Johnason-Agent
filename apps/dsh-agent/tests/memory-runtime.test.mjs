@@ -111,7 +111,7 @@ async function fixture(t, options = {}) {
   options.seedDatabase?.(join(root, 'memory.sqlite'), workspaceRoot);
   await ctx.plugin(memoryPlugin, { path: join(root, 'memory.sqlite'), enabled: true });
   t.after(() => ctx.fiber.dispose());
-  const agent = await ctx.agentLoop.create('new-session', {}, { cwd: workspaceRoot });
+  const agent = (await ctx.agents.create({ sessionId: 'new-session', meta: { cwd: workspaceRoot } })).agent;
   const service = ctx.memoryRecovery;
   const config = { enabled: true, projectId: 'project-a', agentId: agent.id, workspaceRoot,
     sandbox: { sandbox_required: true, mode: 'workspace-write', network: 'host', workspaceRoot },
@@ -150,7 +150,7 @@ test('required sandbox catalog is session-scoped and filters own scoped tools wi
   const f = await fixture(t);
   for (const name of ['Bash', 'Glob', 'Read']) registerNativeTool(f.ctx, name);
   registerNativeTool(f.agent.ctx, 'OwnUnconfined');
-  const ordinary = await f.ctx.agentLoop.create('ordinary', {}, { cwd: f.workspaceRoot });
+  const ordinary = (await f.ctx.agents.create({ sessionId: 'ordinary', meta: { cwd: f.workspaceRoot } })).agent;
   await f.configure();
   const names = await advertisedNames(f.ctx, f.agent);
   assert.ok(names.includes('memory_sandbox_run'));
@@ -255,7 +255,7 @@ test('fresh native permission initialization is allowed but seeded or started li
     session.append('sandbox/mode', { mode: 'workspace-write' });
     session.append('approval/policy', { policy: 'ask' });
   }, { prepend: true });
-  const fresh = (await f.ctx.agentLoop.create('initialized-new', {}, { cwd: f.workspaceRoot })).session;
+  const fresh = ((await f.ctx.agents.create({ sessionId: 'initialized-new', meta: { cwd: f.workspaceRoot } })).agent).session;
   assert.equal(f.service.getSessionConfig(fresh.id).canConfigure, true);
   assert.equal(f.service.getSessionConfig(fresh.id).configurationBlockReason, null);
   const initialEvents = fresh.snapshotEvents();
@@ -294,7 +294,7 @@ test('native memory tools enforce scope and model cannot confirm procedural reco
   const found = await f.execute('memory_search', { query: 'alpha' });
   assert.equal(found.isError, false); assert.equal(found.value[0].id, record.id);
   assert.equal(Object.hasOwn(found.value[0], 'content'), false);
-  const other = await f.ctx.agentLoop.create('other', {}, { cwd: f.workspaceRoot });
+  const other = (await f.ctx.agents.create({ sessionId: 'other', meta: { cwd: f.workspaceRoot } })).agent;
   await f.service.configureSession(other.id, { ...f.config, projectId: 'project-b', agentId: other.id }, { expectedVersion: 0 });
   assert.equal(f.service.getMemory(other.id, record.id), null);
   const denied = await f.execute('memory_procedural_candidate', { summary: 'escape', content: { rules: ['escape'], applicability: {}, protected: true }, status: 'confirmed', sourceRefs: [{ type: 'operator', operatorId: 'operator', reason: 'fake' }] });

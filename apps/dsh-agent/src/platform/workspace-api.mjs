@@ -14,7 +14,8 @@ export async function createWorkspaceSession(sessionController, workspaceControl
 export async function attachSessionWorkspace(workspaceRegistry, { sessionId, workspaceRoot }) {
   // Native create serializes canonical-path deduplication across concurrent callers.
   const workspace = await workspaceRegistry.create(workspaceRoot);
-  if (workspace?.path !== workspaceRoot || typeof workspace.attachSession !== 'function') {
+  const directory = workspace?.defaultEnvironmentId === undefined ? workspace?.path : workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId);
+  if (directory !== workspaceRoot || typeof workspace.attachSession !== 'function') {
     throw new Error('Native workspace identity mismatch');
   }
   // The native entity validates the persisted/live Session's immutable cwd.

@@ -54,8 +54,8 @@ test('native Installed plugin opens all local feature controls and reports uncon
   await page.getByRole('button', { name: '插件', exact: true }).click();
   const card = page.locator('[data-plugin-package="@johnason/dsh-memory-ui"]');
   await card.waitFor();
-  assert.match(await card.innerText(), /Vault.*三类记忆.*恢复审计.*沙箱/);
-  await card.getByRole('button', { name: /^查看 / }).click();
+  await card.click();
+  await page.getByText(/Vault.*三类记忆.*恢复审计.*沙箱/).first().waitFor();
   const panel = page.locator('[data-johnason-plugins]');
   await panel.waitFor();
   await panel.getByText(/未初始化/).waitFor();

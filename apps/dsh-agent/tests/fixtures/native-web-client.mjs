@@ -87,12 +87,12 @@ export async function authenticateWeb(output, origin, { fetch: send = globalThis
   async function history(sessionId) {
     const opening = await snapshot(sessionId);
     const request = { address: { kind: 'session', sessionId }, throughSeq: opening.cursor, maxMessages: 100 };
-    let page = await rpc('session/page', { request });
+    let page = await rpc('session/events', { request });
     let records = page.records;
     while (page.hasMore) {
       const beforeSeq = records[0]?.event.seq;
       assert.ok(Number.isSafeInteger(beforeSeq), 'History pagination must make progress');
-      page = await rpc('session/page', { request: { ...request, beforeSeq } });
+      page = await rpc('session/events', { request: { ...request, beforeSeq } });
       assert.ok(page.records.length > 0 && page.records.at(-1).event.seq < beforeSeq, 'History pages must precede the current cursor');
       records = [...page.records, ...records];
     }

@@ -117,7 +117,7 @@ test('bundled Skill drives a Jev-style decision and local worker inside a native
   await page.getByText('内测声明', { exact: true }).waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: '插件', exact: true }).click();
   const card = page.locator('[data-plugin-package="@johnason/dsh-local-models"]');
-  await card.getByRole('button', { name: /^查看 / }).click();
+  await card.click();
   const panel = page.locator('[data-johnason-local-models]');
   await panel.getByLabel('LM Studio API 地址', { exact: true }).fill(baseURL);
   await panel.getByLabel('Jev 决策模型', { exact: true }).fill('fixture-decision');

@@ -1,0 +1,37 @@
+// Run from the tested checkout after launch and again after reopening.
+import assert from 'node:assert/strict';
+import { readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { inspectPort } from './desktop-release.mjs';
+const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
+const dir = join(homedir(), '.local/share/johnason-dsh-launcher');
+const state = join(dir, 'current.json');
+const desktop = join(homedir(), 'Desktop/启动 Johnason Agent 新版.command');
+const spec = JSON.parse(readFileSync(state));
+const run = (cmd, args) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', timeout: 60000, stdio: ['ignore','pipe','pipe'] }).trim();
+assert.equal(realpathSync(spec.repositoryRoot), root);
+assert.equal(spec.repositoryHead, run('git', ['rev-parse','HEAD']));
+assert.equal(spec.officialRevision, run('git', ['-C','third_party/deepseek-harness','rev-parse','HEAD']));
+assert.equal(spec.port, 3084);
+assert.ok(readFileSync(desktop).equals(readFileSync(join(dir,'login-launch.command'))));
+const result = JSON.parse(run(desktop, ['--check']));
+assert.equal(result.status, 'passed');
+const pid = run('/usr/sbin/lsof',['-nP','-iTCP:3084','-sTCP:LISTEN','-t']);
+assert.match(pid,/^[1-9]\d*$/);
+if (process.argv[2]) assert.equal(pid,process.argv[2]);
+if (result.pilot && result.pilot !== 'uninstalled') {
+  const cmd = run('/bin/ps',['-ww','-p',pid,'-o','command=']);
+  const script = readFileSync(desktop,'utf8');
+  const addon = script.match(/^  addon='([^']+)'$/m)?.[1];
+  assert.ok(addon && addon.startsWith(dir+'/'));
+  const {nativeLoaderOptions} = await import('../apps/dsh-agent/src/platform/runtime.mjs');
+  const {hook} = nativeLoaderOptions(join(root,'third_party/deepseek-harness'));
+  assert.equal(cmd,[spec.node,'--import',hook,addon,'serve',state].join(' '));
+} else assert.deepEqual(inspectPort(spec), {status:'matching',pid:Number(pid)});
+const response = await fetch('http://127.0.0.1:3084/',{redirect:'manual',signal:AbortSignal.timeout(5000)});
+assert.equal(response.status,401);
+assert.equal(run('/usr/sbin/lsof',['-nP','-iTCP:3084','-sTCP:LISTEN','-t']),pid);
+console.log(JSON.stringify({...result,pid,officialRevision:spec.officialRevision,anonymous:response.status}));

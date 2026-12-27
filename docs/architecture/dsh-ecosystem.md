@@ -1,15 +1,15 @@
 # DSH 每日更新与 Johnason 插件
 
-本轮在独立分支 `codex/dsh-ecosystem-20261119` 构筑 DSH 0.2.2-rc.5；原工作树、未提交功能和历史数据保留。官方核心保持原样，Johnason 的 Vault、记忆恢复、模型配置与跨系统授权由本地插件提供，平台适配集中在 `apps/dsh-agent/src/platform/`。
+本轮在独立分支 `codex/dsh-ecosystem-20261227` 构筑 DSH 0.4.0-rc.1；原工作树、未提交功能和历史数据保留。官方核心保持原样，Johnason 的 Vault、记忆恢复、模型配置与跨系统授权由本地插件提供，平台适配集中在 `apps/dsh-agent/src/platform/`。
 
 ## 版本与来源
 
 | 组件 | 固定版本 | 来源 |
 | --- | --- | --- |
-| 官方 DSH | 0.2.2-rc.5 / `2e39e70496aa02986ca6a820c5d497e816b69d7e` | deepseek-ai/deepseek-harness |
+| 官方 DSH | 0.4.0-rc.1 / `a27af8b2726eccfcbdbffc1c79b5100248bb81bc` | deepseek-ai/deepseek-harness |
 | dsh-web-ui（现名 dsh-web） | `@linxin666/dsh-web-all@0.4.15` | zhu1090093659/dsh-web |
 | 订阅插件 | `dsh-plugin-subscriptions@0.9.12-johnason.1` | V1ki/dsh-plugin-subscriptions 的 `be350cd7`，增加本地钥匙串适配 |
-| 插件市场 | `dshmarket@1.73.11` | dsh-market/dsh-market |
+| 插件市场 | `@deepseek-ai/dsh-experimental-plugin-market-bundle` | 官方 DSH 内置版本 |
 
 官方更新每天 09:00（Asia/Shanghai，北京时间）同步到 `johnasonsu-bot/deepseek-harness`。机器及 Codex 自动化宿主需在线。自动化在新候选中验证构筑与插件兼容，成功后推送 Johnason 集成分支；失败保留原版本。子模块仍使用官方 URL，以保留原有严格来源校验；用户 fork 独立保存同一官方 SHA。详见 [同步规则](dsh-upstream-sync.md)。
 
@@ -25,7 +25,7 @@ npm ci --prefix apps/dsh-agent --ignore-scripts
 corepack pnpm@10.26.2 --dir apps/dsh-agent/community/subscriptions install --frozen-lockfile --ignore-scripts
 corepack pnpm@10.26.2 --dir apps/dsh-agent/community/subscriptions run build
 node apps/dsh-agent/scripts/provision-ecosystem.mjs --apply \
-  --data-dir "$HOME/.johnason-dsh-ecosystem-20261119" --workspace "$PWD" --port 3083
+  --data-dir "$HOME/.johnason-dsh-ecosystem-20261224" --workspace "$PWD" --port 3083
 ```
 
 省略 `--apply` 只显示计划。脚本的兼容默认值仍是旧数据根 `~/.johnason-dsh-ecosystem-20261105` 与端口 3081；升级候选必须像上例显式指定新数据根与端口 3083，保留旧配置；可用 `--data-dir`、`--workspace`、`--port`、`--ollama-model` 指定独立配置。未知的既有数据目录或用户修改过的组合配置会被保留并拒绝覆盖。
@@ -36,9 +36,9 @@ node apps/dsh-agent/scripts/provision-ecosystem.mjs --apply \
 
 ```sh
 node apps/dsh-agent/src/cli.mjs web \
-  --data-dir "$HOME/.johnason-dsh-ecosystem-20261119" \
+  --data-dir "$HOME/.johnason-dsh-ecosystem-20261224" \
   --workspace "$PWD" --local-ollama --port 3083 \
-  --patch "$HOME/.johnason-dsh-ecosystem-20261119/johnason-ecosystem.patch.json" \
+  --patch "$HOME/.johnason-dsh-ecosystem-20261224/johnason-ecosystem.patch.json" \
   --no-open
 ```
 
@@ -47,13 +47,13 @@ node apps/dsh-agent/src/cli.mjs web \
 - **Codex 订阅**：设置 → 订阅 → Codex → 登录，在 OpenAI 官方页面选择有订阅的账户并完成授权。登录成功后在会话模型选择器选择插件提供的 Codex 模型。它使用独立 OAuth，不复制本机 Codex CLI 的刷新令牌。
 - **Ollama**：本机服务 `http://127.0.0.1:11434/v1`，默认模型 `gemma4:e4b`，在会话中选择 `Ollama 本机`。Ollama 使用 DSH 原生兼容接口；subscriptions 本身没有 Ollama provider。`--local-ollama` 仅为无认证本机服务提供固定非秘密占位值，其他云模型与业务授权仍由 Vault 控制。
 - **Johnason 本地功能**：插件 → 已安装，打开 memory-ui、local-models 或 model-api。Forge/Data Platform 需按 [启动器说明](../../apps/dsh-agent/README.md) 使用 `--systems` 指定可信适配器，并在 Vault 解锁后登录。本轮未自动迁移旧业务授权或历史数据。
-- **插件市场**：设置 → 插件市场，可查看已安装包。安装第三方插件等于信任它在本机执行代码。
+- **插件市场**：插件 → 发现 → 添加索引源。默认没有索引源，请仅使用可信的 HTTPS 索引。安装第三方插件等于信任它在本机执行代码。
 
 OAuth、刷新令牌和代理密码由 macOS Keychain 保存，不写入源码、普通配置或 auth.json。钥匙串异常时停止，不回退明文。相同订阅目录同一时间只允许一个宿主使用；锁助手异常后必须重启宿主。
 
 ## 当前兼容边界
 
-web-all 0.4.15 的可选 Agents 面板引用新版官方已移除的内部接口，本组合显式关闭该面板。独立 dshmarket 已启用，web-all 自带的重复市场关闭。Codex/Ollama 组合同时关闭会在 Vault 解锁前读取凭据的 DeepSeek 账户登录模块及 rc.2 新增的 `ui-account-notifications`；没有削弱 Vault 锁定规则。
+web-all 0.4.15 的可选 Agents 面板引用新版官方已移除的内部接口，本组合显式关闭该面板。新 Web 配置首次创建时启用官方自定义插件索引，允许手动关闭，不修改旧配置，web-all 自带的重复市场关闭。Codex/Ollama 组合同时关闭会在 Vault 解锁前读取凭据的 DeepSeek 账户登录模块及 rc.2 新增的 `ui-account-notifications`；没有削弱 Vault 锁定规则。
 
 本轮真实 Ollama 对话已返回 `OLLAMA_DSH_OK`。Codex 本轮不执行 OAuth，原有待用户授权状态不变；实际范围见 [验收记录](../testing/2026-11-19-dsh-ecosystem.md)。现有 3081 服务、历史会话、Vault 与纯色背景设置均未迁移到候选。
 

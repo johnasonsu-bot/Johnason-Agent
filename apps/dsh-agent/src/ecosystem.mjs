@@ -23,7 +23,6 @@ export async function subscriptionRuntimeDigest(root) {
 export const COMMUNITY_PLUGINS = Object.freeze([
   { name: '@linxin666/dsh-web-all', version: '0.4.15', repository: 'https://github.com/zhu1090093659/dsh-web', revision: 'e8cc1955bab16cd6acecdefd5259d8b2531a98a2' },
   { name: 'dsh-plugin-subscriptions', version: '0.9.12-johnason.1', upstreamVersion: '0.9.12', repository: 'https://github.com/V1ki/dsh-plugin-subscriptions', revision: 'be350cd7845847b487b5ec29581452c906f4b19d', storage: 'macos-keychain' },
-  { name: 'dshmarket', version: '1.73.11', repository: 'https://github.com/dsh-market/dsh-market', revision: '21648685b20d81ea049a3c2b4fe1fa6228fc16bb' },
 ]);
 
 /** Non-secret, local-only defaults. Subscription OAuth remains in Keychain. */
@@ -32,7 +31,7 @@ export function ecosystemOverlay(modelIds = ['gemma4:e4b']) {
     throw new Error('At least one valid Ollama model ID is required');
   }
   return [
-    ...['remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-market',
+    ...['ui-cua', 'cua-runtime', 'remote-connection', 'web-ui-remote-bridge', 'web-ui-task-board-remote', 'web-ui-ssh', 'web-ui-market',
       // Community Agents 0.4.15 imports a removed dsh-subagent/internal entry.
       'web-ui-agents',
       // This profile uses Codex/Ollama. Native DeepSeek account startup reads
@@ -66,7 +65,7 @@ export function ecosystemPlan({ repoRoot, dataRoot, workspace, port = 3081, runt
     dataRoot, overlayPath, subscriptions, subscriptionsSource, runtimeKey, plugins: COMMUNITY_PLUGINS,
     commands: [
       [cli, 'web', ...common, '--dump-config'],
-      [cli, 'plugin', ...common, '--profile', 'web', 'add', '@linxin666/dsh-web-all@0.4.15', 'dshmarket@1.73.11', '--ignore-scripts'],
+      [cli, 'plugin', ...common, '--profile', 'web', 'add', '@linxin666/dsh-web-all@0.4.15', '--ignore-scripts'],
       [join(subscriptionsSource, 'scripts/stage-runtime.mjs'), subscriptions],
       [cli, 'plugin', ...common, '--profile', 'web', 'add', `file:${subscriptions}`, '--ignore-scripts'],
       [cli, 'web', ...common, '--patch', overlayPath, '--dump-config'],

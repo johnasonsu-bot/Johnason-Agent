@@ -12,7 +12,7 @@ Web 保留锁定版本的原生聊天、Models、skills、MCP、子代理、计�
 
 ## 平台与本地插件
 
-当前锁定官方 `0.2.2-rc.5`；社区 Web UI、插件市场、Codex 订阅与 Ollama 的安装、授权及兼容范围见[DSH 插件生态接入](../../docs/architecture/dsh-ecosystem.md)。
+当前锁定官方 `0.4.0-rc.1`；社区 Web UI、插件市场、Codex 订阅与 Ollama 的安装、授权及兼容范围见[DSH 插件生态接入](../../docs/architecture/dsh-ecosystem.md)。
 
 官方模块解析、启动、profile 组合及兼容 SDK 集中在 `src/platform/`；Vault、记忆恢复、Forge/Data Platform 实现在 `src/plugins/`。原 `src` 入口继续转发，插件注册表保留公开路径，避免破坏已有 profile 的名称匹配条件。浏览器插件生成到各 profile 自己的 `node_modules`，按新版原生解析规则装载。原生包管理若把本地包改为源码链接，启动器先把该链接移入 profile 的 `.johnason-preserved-package-links` 留存，再生成私有副本；运行时补丁只写副本，不写回源码。插件生命周期目前按每进程一个活动 runner 设计。
 
@@ -32,14 +32,14 @@ Web 保留锁定版本的原生聊天、Models、skills、MCP、子代理、计�
 
 本地工具仅处理有界文本，不执行模型返回的工具或命令。单次决策加执行消耗两次推理预算；用户取消或停用插件会中止活动调用。强制记忆沙箱仍保留原有工具白名单。设计与边界见[本地模型协作说明](../../docs/architecture/2026-09-26-local-model-skill-hybrid.md)。
 
-官方 `0.2.2-rc.5` 的 DeepSeek 适配器使用 Messages 请求协议。请求扩展中的插件包清单允许仅提供 `name`：包没有可用 `version` 时省略该字段，不再因此触发 `REQUEST_EXTENSION`，也不会编造版本。本地发布包仍保留明确版本以便追溯。`tests/native-request-extension.test.mjs` 使用真实原生 profile、官方适配器和本机 Messages HTTP/SSE 服务覆盖清单及流式请求，并验证 Vault 锁定时在发送请求前拒绝读取真实凭据；不使用真实云凭据。更新包信息或浏览器资源后，重启同一数据根的启动器即可刷新生成的 profile 资源。
+官方 `0.4.0-rc.1` 的 DeepSeek 适配器使用 Messages 请求协议。请求扩展中的插件包清单允许仅提供 `name`：包没有可用 `version` 时省略该字段，不再因此触发 `REQUEST_EXTENSION`，也不会编造版本。本地发布包仍保留明确版本以便追溯。`tests/native-request-extension.test.mjs` 使用真实原生 profile、官方适配器和本机 Messages HTTP/SSE 服务覆盖清单及流式请求，并验证 Vault 锁定时在发送请求前拒绝读取真实凭据；不使用真实云凭据。更新包信息或浏览器资源后，重启同一数据根的启动器即可刷新生成的 profile 资源。
 
 ## 环境要求
 
 - 实测平台：macOS ARM64、Node.js v24.14.1；Windows/Linux 尚未实测，不承诺相同的 TTY、目录选择器和信号行为。
 - Node.js 24.9.0 或更新版本
 - Git、Corepack 可用；首次安装依赖需要网络和磁盘空间。无需旧 Python/Go 服务。
-- 仓库内 `third_party/deepseek-harness` 必须位于固定提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（官方 `0.2.2-rc.5`）
+- 仓库内 `third_party/deepseek-harness` 必须位于固定提交 `2e39e70496aa02986ca6a820c5d497e816b69d7e`（官方 `0.4.0-rc.1`）
 - 构建工具固定为 `pnpm@11.28.5`，不下载 `latest`
 
 ## 原生构建

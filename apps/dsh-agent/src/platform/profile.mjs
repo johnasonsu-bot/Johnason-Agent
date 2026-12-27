@@ -82,9 +82,9 @@ export async function prepareProfile(config, options = {}) {
   // Native patch names are match guards, not replacements. Substitute only the base bundle slot.
   const profileDir = boot.resolveProfileDir(profile, config.dataRoot);
   const provisionedKey = 'johnason:provisioned-bundles';
-  let previous = {};
+  let previous = {}, fresh = false;
   try { previous = JSON.parse(await readFile(join(profileDir, 'package.json'), 'utf8')); }
-  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; fresh = true; }
   const provisioned = previous[provisionedKey] ?? [];
   if (!Array.isArray(provisioned) || provisioned.some(name => typeof name !== 'string')) throw new Error('Invalid local bundle provisioning record');
   for (const bundle of plugins.clientBundles) {
@@ -110,6 +110,12 @@ export async function prepareProfile(config, options = {}) {
   let loaded = boot.loadProfile('johnason-dsh', profile, anchor, config.dataRoot);
   const manifest = boot.readProfileManifest('johnason-dsh', profileDir);
   let manifestChanged = false;
+  // Only seed new web profiles. Existing bundles, opt-outs and index sources belong to the user.
+  const market = '@deepseek-ai/dsh-experimental-plugin-market-bundle';
+  if (fresh && profile === 'web' && config.mode === 'web' && !manifest.dsh.profile.bundles.includes(market)) {
+    manifest.dsh.profile.bundles.push(market);
+    manifestChanged = true;
+  }
   if (manifest.dsh?.profile?.bundles?.includes('@deepseek-ai/dsh-base')) {
     manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.map(name => name === '@deepseek-ai/dsh-base' ? bundleName : name);
     manifestChanged = true;

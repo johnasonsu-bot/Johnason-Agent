@@ -91,7 +91,7 @@ test('native history uses the follow cursor and pages backward without losing or
       return { type: 'item', value: { type: 'snapshot', header: { id: sessionId }, cursor: 5, records: [record(5)] } };
     },
     rpc(request) {
-      assert.equal(request.method, 'session/page');
+      assert.equal(request.method, 'session/events');
       const { request: input } = request.payload.args;
       assert.deepEqual(input.address, { kind: 'session', sessionId });
       assert.equal(input.throughSeq, 5);
