@@ -89,7 +89,7 @@ export class Context {
     if (plugin === LlmRuntime) {
       this.llm = { registerAdapter: (routes, adapter) => { this.adapter = adapter; } };
     } else if (plugin === SessionData) {
-      this.sessionData = { create: async id => ({ header: { id }, close: async () => {} }) };
+      this.sessionData = { create: async (id, meta, opts) => ({ header: { id }, seed: opts?.seed, close: async () => {} }) };
     } else if (plugin === SystemPrompt) {
       this.promptConfig = config;
       this.systemPrompt = {
@@ -99,6 +99,11 @@ export class Context {
     } else if (plugin === AgentLoop) {
       this.agents = {
         create: async options => {
+          if (options.seed) throw new Error("Use createFromData for history");
+          return this.agents.createFromData({ header: { id: options.sessionId }, seed: [] }, options);
+        },
+        createFromData: async (data, start) => {
+          const options = { ...start, sessionId: data.header.id, seed: data.seed };
           this.createOptions = options;
           const session = Session.create(options.sessionId);
           for (const { type, data, surfaceOp, sourceEventSeqs } of options.seed) {

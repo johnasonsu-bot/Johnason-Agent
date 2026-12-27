@@ -359,9 +359,8 @@ export async function runDeepSeekHarnessSession({
         content += frame.chunk.text;
       }
     });
-    const published = await ctx.agents.create({
-      sessionId: SessionId(sessionId),
-      seed: await historySeed(history, route, provider.model, sessionId),
+    const seed = await historySeed(history, route, provider.model, sessionId);
+    const options = {
       signal,
       agentOptions: {
         provider: route,
@@ -370,7 +369,11 @@ export async function runDeepSeekHarnessSession({
           ? provider.route.reasoning_effort
           : "off",
       },
-    });
+    };
+    const id = SessionId(sessionId);
+    const published = seed.length
+      ? await ctx.agents.createFromData(await ctx.sessionData.create(id, undefined, { seed, signal }), options)
+      : await ctx.agents.create({ sessionId: id, ...options });
     agent = published.agent;
     abort = () => agent.cancel({ kind: "user" });
     signal.addEventListener("abort", abort, { once: true });
