@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { homedir } from 'node:os'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
 import { mkdir } from 'node:fs/promises'
@@ -33,7 +33,7 @@ async function main() {
       }
     } else {
       const require = createRequire(resolve(launch.upstreamRoot, 'package.json'))
-      const hook = require.resolve('tsx/esm')
+      const hook = pathToFileURL(require.resolve('tsx/esm')).href
       await mkdir(launch.dataRoot, { recursive: true, mode: 0o700 })
       const child = spawn(process.execPath, ['--import', hook, fileURLToPath(new URL('./native-runner.mjs', import.meta.url)), JSON.stringify({ ...launch, env: undefined })], {
         cwd: launch.workspace ?? launch.dataRoot,

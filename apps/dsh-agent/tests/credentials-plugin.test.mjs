@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { PassThrough } from 'node:stream';
 import Provider from '../src/credentials-plugin.mjs';
+import { importResolved } from '../src/resolved-import.mjs';
 const require = createRequire(new URL('../../../third_party/deepseek-harness/apps/cli/package.json', import.meta.url));
-const { Context, Service } = await import(require.resolve('@deepseek-ai/cordis'));
+const { Context, Service } = await importResolved(require, '@deepseek-ai/cordis');
 
 test('locked resolution fails; changes are fresh and descriptions never reveal values', async () => {
   const ctx = new Context();

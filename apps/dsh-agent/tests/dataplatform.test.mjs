@@ -119,13 +119,14 @@ import { createServer } from "node:http";
 import Provider from "../src/credentials-plugin.mjs";
 import { createDataPlatformHandler } from "../src/dataplatform-ui.mjs";
 import { resolveLaunch } from "../src/launch-config.mjs";
+import { importResolved } from "../src/resolved-import.mjs";
 const require = createRequire(
   new URL(
     "../../../third_party/deepseek-harness/apps/cli/package.json",
     import.meta.url,
   ),
 );
-const { Context } = await import(require.resolve("@deepseek-ai/cordis"));
+const { Context } = await importResolved(require, "@deepseek-ai/cordis");
 const { default: Authorization } = await import(
   new URL(
     "../../../third_party/deepseek-harness/packages/credentials/authorization/lib/index.js",

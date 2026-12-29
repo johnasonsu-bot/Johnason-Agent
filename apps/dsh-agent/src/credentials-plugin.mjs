@@ -3,12 +3,13 @@ import { isDeepStrictEqual } from 'node:util';
 import { StringDecoder } from 'node:string_decoder';
 import { VaultStore } from './vault-store.mjs';
 import { installVaultUi } from './vault-ui.mjs';
+import { importResolved } from './resolved-import.mjs';
 
 const require = createRequire(new URL('../../../third_party/deepseek-harness/apps/cli/package.json', import.meta.url));
 const baseRequire = createRequire(require.resolve('@deepseek-ai/dsh-base'));
 const localRequire = createRequire(baseRequire.resolve('@deepseek-ai/dsh-credentials-local'));
-const { CredentialProvider, credentialRef, parseCredentialKey } = await import(localRequire.resolve('@deepseek-ai/dsh-credentials'));
-const { Service } = await import(require.resolve('@deepseek-ai/cordis'));
+const { CredentialProvider, credentialRef, parseCredentialKey } = await importResolved(localRequire, '@deepseek-ai/dsh-credentials');
+const { Service } = await importResolved(require, '@deepseek-ai/cordis');
 
 function jsonValue(value, seen = new Set()) {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return;

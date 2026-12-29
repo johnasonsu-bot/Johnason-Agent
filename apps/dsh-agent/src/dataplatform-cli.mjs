@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { join, isAbsolute } from "node:path";
 import { homedir } from "node:os";
 import { DataPlatform, COMMANDS, safeError } from "./dataplatform.mjs";
+import { importResolved } from "./resolved-import.mjs";
 export async function runDataPlatformCli(argv) {
   let corePath,
     command,
@@ -39,7 +40,7 @@ export async function runDataPlatformCli(argv) {
       import.meta.url,
     ),
   );
-  const { Context } = await import(require.resolve("@deepseek-ai/cordis"));
+  const { Context } = await importResolved(require, "@deepseek-ai/cordis");
   const { default: Authorization } = await import(
     new URL(
       "../../../third_party/deepseek-harness/packages/credentials/authorization/lib/index.js",

@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { prepareProfile } from './profile.mjs';
+import { importResolved } from './resolved-import.mjs';
 
 // This process receives only the launcher's allowlisted environment. No native bin/.env loader is imported.
 const config = JSON.parse(process.argv[2]);
@@ -23,7 +24,7 @@ if (config.mode === 'plugin') {
   const { runDumpConfig } = await import(pathToFileURL(join(config.upstreamRoot, 'apps/cli/src/dump-config.ts')));
   runDumpConfig(prepared.profile, invocation.defaultOnly, prepared.patchFiles);
 } else {
-  const { createLaunchEnvironmentSnapshot } = await import(require.resolve('@deepseek-ai/dsh-launch-environment'));
+  const { createLaunchEnvironmentSnapshot } = await importResolved(require, '@deepseek-ai/dsh-launch-environment');
   const { runProfile } = await import(pathToFileURL(join(config.upstreamRoot, 'apps/cli/src/profile-boot.ts')));
   const { closeTrustedCores } = await import('./dataplatform.mjs');
   try {
