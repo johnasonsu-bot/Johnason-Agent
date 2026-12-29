@@ -1,12 +1,18 @@
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile, copyFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { importResolved } from './resolved-import.mjs';
+
+function pluginSpecifier(pathOrUrl) {
+  const path = pathOrUrl instanceof URL ? fileURLToPath(pathOrUrl) : pathOrUrl;
+  return pathToFileURL(path).href;
+}
 
 /** Compose native bundles and user patches, with the encrypted provider as the final overlay. */
 export async function prepareProfile(config) {
   const require = createRequire(join(config.upstreamRoot, 'apps/cli/package.json'));
-  const boot = await import(require.resolve('@deepseek-ai/dsh-app-boot'));
+  const boot = await importResolved(require, '@deepseek-ai/dsh-app-boot');
   const args = [...(config.invocation?.args ?? config.args)];
   let profile = config.invocation?.profile ?? (config.mode === 'web' ? 'web' : 'headless');
   if (!config.invocation && (config.mode === 'web' || config.mode === 'plugin')) args.shift();
@@ -23,7 +29,7 @@ export async function prepareProfile(config) {
   boot.resolveProfileDir(profile, config.dataRoot);
   if (config.mode === 'plugin') return { profile, args, patchFiles };
   const anchor = join(config.upstreamRoot, 'apps/cli/package.json');
-  const pluginPath = fileURLToPath(new URL('./credentials-plugin.mjs', import.meta.url));
+  const pluginPath = pluginSpecifier(new URL('./credentials-plugin.mjs', import.meta.url));
   const bundleName = '@johnason/dsh-encrypted-base';
   const bundleDir = join(config.dataRoot, 'profiles/node_modules', bundleName);
   const baseDir = boot.resolveBundleDir('johnason-dsh', '@deepseek-ai/dsh-base', anchor, config.dataRoot);
@@ -43,10 +49,10 @@ export async function prepareProfile(config) {
     boot.writeProfileManifest(profileDir, manifest);
     loaded = boot.loadProfile('johnason-dsh', profile, anchor, config.dataRoot);
   }
-  const memoryPath = fileURLToPath(new URL('./memory-recovery-plugin.mjs', import.meta.url));
+  const memoryPath = pluginSpecifier(new URL('./memory-recovery-plugin.mjs', import.meta.url));
   const overlay = [{ id: 'credentials', config: { path: join(config.dataRoot, 'vault.enc'), mode: config.mode } },
     { insert: [{ id: 'memory-recovery', name: memoryPath, config: { path: join(config.dataRoot, 'memory/recovery.sqlite'), enabled: true } }] }];
-  if (config.corePath) overlay.push({ insert: [{ id: 'dataplatform-authorization', name: join(config.upstreamRoot, 'packages/credentials/authorization/lib/index.js') }, { id: 'dataplatform', name: fileURLToPath(new URL('./dataplatform-plugin.mjs', import.meta.url)), config: { corePath: config.corePath } }] });
+  if (config.corePath) overlay.push({ insert: [{ id: 'dataplatform-authorization', name: pluginSpecifier(join(config.upstreamRoot, 'packages/credentials/authorization/lib/index.js')) }, { id: 'dataplatform', name: pluginSpecifier(new URL('./dataplatform-plugin.mjs', import.meta.url)), config: { corePath: config.corePath } }] });
   if (config.mode === 'web') {
     const uiName = '@johnason/dsh-memory-ui';
     const uiDir = join(config.dataRoot, 'profiles/node_modules', uiName);

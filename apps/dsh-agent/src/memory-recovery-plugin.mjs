@@ -10,15 +10,16 @@ import { sanitizeEvent } from './record-sanitizer.mjs';
 import { validateSandboxRequirements, runSandboxTask } from './task-sandbox.mjs';
 import { installMemoryTools, MEMORY_TOOL_NAMES } from './memory-tools.mjs';
 import { installMemoryRecoveryUi } from './memory-recovery-ui.mjs';
+import { importResolved } from './resolved-import.mjs';
 
 const require = createRequire(new URL('../../../third_party/deepseek-harness/apps/cli/package.json', import.meta.url));
-const { Service } = await import(require.resolve('@deepseek-ai/cordis'));
+const { Service } = await importResolved(require, '@deepseek-ai/cordis');
 const { createUserMessage } = await import(new URL('../../../third_party/deepseek-harness/packages/llm/llm/lib/index.js', import.meta.url));
 // Match the reader's ESM resolution: the native Web launcher uses tsx source aliases.
 // Plain Node component hosts use the built package from the CLI dependency graph.
 const { KNOWN_SESSION_EVENT_TYPES } = await import('@deepseek-ai/dsh-session').catch(cause => {
   if (cause.code !== 'ERR_MODULE_NOT_FOUND' || !cause.message.includes("package '@deepseek-ai/dsh-session'")) throw cause;
-  return import(require.resolve('@deepseek-ai/dsh-session'));
+  return importResolved(require, '@deepseek-ai/dsh-session');
 });
 export const name = 'johnason-memory-recovery';
 export const inject = ['sessions', 'tools', 'systemPrompt', 'sandbox', 'sandboxPolicy'];

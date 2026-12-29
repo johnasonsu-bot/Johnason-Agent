@@ -34,6 +34,8 @@ export function runNativeBuild({ repoRoot, spawn = spawnSync, env = process.env 
       cwd: upstreamRoot,
       env: childEnv,
       stdio: 'inherit',
+      // Node on Windows cannot spawn corepack.cmd unless a shell resolves the shim.
+      shell: process.platform === 'win32',
     })
     if (result.status !== 0) return result.status ?? 1
   }

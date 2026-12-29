@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { join } from 'node:path'
 
 const buildUrl = new URL('../scripts/build.mjs', import.meta.url)
 
@@ -23,8 +24,9 @@ test('native build verifies the pinned checkout then installs and builds in orde
     ['corepack', ['pnpm@11.7.0', 'install', '--frozen-lockfile']],
     ['corepack', ['pnpm@11.7.0', 'run', 'build']],
   ])
-  assert.equal(calls[1].options.cwd, '/tmp/repo root/third_party/deepseek-harness')
+  assert.equal(calls[1].options.cwd, join('/tmp/repo root', 'third_party/deepseek-harness'))
   assert.equal(calls[1].options.env.CI, 'true')
+  assert.equal(calls[1].options.shell, process.platform === 'win32')
 })
 
 test('native build refuses an unpinned checkout before invoking corepack', async t => {

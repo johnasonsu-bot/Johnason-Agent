@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { prepareProfile } from '../src/profile.mjs';
+import { importResolved } from '../src/resolved-import.mjs';
 
 test('native bundles survive encrypted overlay and duplicate providers fail closed', async () => {
   const dataRoot = await mkdtemp(join(tmpdir(), 'dsh-profile-'));
@@ -17,14 +18,14 @@ test('native bundles survive encrypted overlay and duplicate providers fail clos
   assert.equal(prepared.rows.filter(r => r.id === 'credentials').length, 1);
   assert.equal(prepared.rows.some(r => r.name?.includes('credentials-local')), false);
   const require = createRequire(join(upstreamRoot, 'apps/cli/package.json'));
-  const boot = await import(require.resolve('@deepseek-ai/dsh-app-boot'));
+  const boot = await importResolved(require, '@deepseek-ai/dsh-app-boot');
   const native = boot.loadOverlayPatches('test', join(upstreamRoot, 'packages/bundle/base/cordis.patch.yml'));
   const generated = boot.loadOverlayPatches('test', join(dataRoot, 'profiles/node_modules/@johnason/dsh-encrypted-base/cordis.patch.yml'));
   const withoutCredential = patches => patches[0].insert.filter(row => row.id !== 'credentials');
   assert.deepEqual(withoutCredential(generated), withoutCredential(native));
   for (const id of ['ui-skill', 'ui-subagent', 'ui-plan', 'ui-goal', 'web-runtime']) assert.ok(prepared.rows.some(r => r.id === id), id);
   const memory = prepared.rows.find(row => row.id === 'memory-recovery');
-  assert.equal(memory?.name, fileURLToPath(new URL('../src/memory-recovery-plugin.mjs', import.meta.url)));
+  assert.equal(memory?.name, pathToFileURL(fileURLToPath(new URL('../src/memory-recovery-plugin.mjs', import.meta.url))).href);
   assert.deepEqual(memory.config, { path: join(dataRoot, 'memory/recovery.sqlite'), enabled: true });
   const patchPath = join(dataRoot, 'profiles/web/cordis.patch.yml');
   await writeFile(patchPath, JSON.stringify([{ insert: [{ id: 'bad-extra', name: '@deepseek-ai/dsh-credentials-local' }] }]));
